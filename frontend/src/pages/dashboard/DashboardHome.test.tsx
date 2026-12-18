@@ -10,7 +10,7 @@ vi.mock('../../context/AuthContext', () => ({
     loading: false,
     logout: vi.fn(),
   }),
-  AuthProvider: ({ children }: any) => <div>{children}</div>
+  AuthProvider: ({ children }: React.PropsWithChildren) => <div>{children}</div>
 }));
 
 const queryClient = new QueryClient({

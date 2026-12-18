@@ -8,5 +8,5 @@ module.exports = {
   clearMocks: true, // Automatically clear mock calls and instances between every test
   testTimeout: 30000, // Increase test timeout to 30 seconds
   // Optional: Setup file to run before tests (e.g., for environment variables)
-  // setupFiles: ['<rootDir>/src/tests/setup.ts'], 
+  setupFiles: ['<rootDir>/src/tests/setup.ts'],
 }; 
