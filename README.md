@@ -271,7 +271,7 @@ For security vulnerabilities, please see our [Security Policy](SECURITY.md) and 
 - [shadcn/ui](https://ui.shadcn.com) - Beautiful, accessible components
 - [Tailwind CSS](https://tailwindcss.com) - Utility-first CSS framework
 - [Firebase](https://firebase.google.com) - Backend-as-a-service
-- [Google Gemini](https://gemini](https://ai.google.dev) - Generative AI
+- [Google Gemini](https://ai.google.dev) - Generative AI
 - [Lucide](https://lucide.dev) - Clean icons
 - [Vite](https://vitejs.dev) - Next-gen frontend tooling
 - All [contributors](https://github.com/piyushh62/Resuvio-AI/graphs/contributors)!
