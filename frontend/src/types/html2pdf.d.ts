@@ -1,4 +1,2 @@
-declare module 'html2pdf.js' {
-  const html2pdf: any;
-  export default html2pdf;
-}
+// Use the declarations shipped with html2pdf.js.
+import 'html2pdf.js';

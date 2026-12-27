@@ -12,11 +12,9 @@ const firestoreMockFn: any = jest.fn(() => ({
 firestoreMockFn.FieldValue = { serverTimestamp: jest.fn(() => new Date()) };
 
 jest.mock('firebase-admin', () => {
-    const actualFirebase = jest.requireActual('firebase-admin');
     return {
-        // Keep actual credential/initializeApp for structure but mock implementations
         initializeApp: jest.fn(),
-        credential: actualFirebase.credential,
+        credential: { cert: jest.fn() },
         // Mock only firestore parts used by this controller
         firestore: firestoreMockFn,
         // Mock auth only if needed by middleware/controllers called here (shouldn't be directly)

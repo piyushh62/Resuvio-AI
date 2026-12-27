@@ -128,14 +128,21 @@ export default function PricingPage() {
       }
 
       // Open Razorpay Checkout
-      const rzp = new (window as any).Razorpay({
+      const { Razorpay } = window as Window & {
+        Razorpay: new (options: Record<string, unknown>) => { open(): void };
+      };
+      const rzp = new Razorpay({
         key: keyId,
         amount,
         currency,
         name: "Resuvio-AI",
         description: `Upgrade to ${planId.charAt(0).toUpperCase() + planId.slice(1)} Plan`,
         order_id: orderId,
-        handler: async (response: any) => {
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
           try {
             await apiClient.post("/api/payments/verify", {
               razorpay_order_id: response.razorpay_order_id,

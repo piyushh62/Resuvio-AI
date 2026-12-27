@@ -42,7 +42,7 @@ export default function BlogArticle() {
     const lines = text.split("\n");
     return lines.map((line, i) => {
       // Handle bold text
-      let rendered = line.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-foreground">$1</strong>');
+      const rendered = line.replace(/\*\*(.*?)\*\*/g, '<strong class="font-semibold text-foreground">$1</strong>');
       // Handle list items
       if (rendered.startsWith("- ")) {
         return (

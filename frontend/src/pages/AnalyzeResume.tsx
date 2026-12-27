@@ -55,7 +55,7 @@ const AnalyzeResume = () => {
   const [uploadedResumeText, setUploadedResumeText] = useState<string | null>(null);
   const [analysisResult, setAnalysisResult] = useState<ResumeAnalysis | null>(null); // State to hold analysis results
   const [isDragActive, setIsDragActive] = useState(false);
-  const [workspaces, setWorkspaces] = useState<any[]>([]);
+  const [workspaces, setWorkspaces] = useState<{ id: string; title?: string }[]>([]);
   const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>("");
 
   useEffect(() => {
