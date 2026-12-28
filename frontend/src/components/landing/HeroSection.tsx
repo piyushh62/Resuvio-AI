@@ -2,10 +2,6 @@ import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, Sparkles } from 'lucide-react';
-import { AnimatedCounter } from './AnimatedCounter';
-
-const trustedCompanies = ['Google', 'Microsoft', 'Amazon', 'Meta', 'Apple', 'Netflix', 'Spotify', 'Uber'];
-
 export function HeroSection({ onGetStarted }: { onGetStarted: () => void }) {
   const ref = useRef<HTMLElement>(null);
   const isInView = useInView(ref, { once: true });
@@ -51,13 +47,13 @@ export function HeroSection({ onGetStarted }: { onGetStarted: () => void }) {
 
           {/* Main Headline */}
           <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-[5.5rem] font-bold tracking-tight text-foreground leading-[1.05] mb-6 font-heading">
-            Build Resumes That{' '}
-            <span className="gradient-text">Land Interviews</span>
+            Build a Resume for{' '}
+            <span className="gradient-text">Your Next Role</span>
           </h1>
 
           {/* Subheading */}
           <p className="text-lg sm:text-xl text-muted-foreground mb-10 max-w-2xl mx-auto leading-relaxed">
-            Create ATS-optimized resumes with AI-powered suggestions, match with job descriptions instantly, and land more interviews — all in minutes.
+            Compare your resume with a job description, refine your bullet points with AI and draft a tailored cover letter.
           </p>
 
           {/* CTA Buttons */}
@@ -74,28 +70,11 @@ export function HeroSection({ onGetStarted }: { onGetStarted: () => void }) {
             <Button
               variant="outline"
               size="lg"
-              onClick={() => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' })}
+              onClick={() => document.getElementById('compare')?.scrollIntoView({ behavior: 'smooth' })}
               className="rounded-full px-8 h-14 text-base font-semibold border-border/60 hover:border-primary/40 hover:bg-primary/5 transition-all duration-300"
             >
-              See How It Works
+              Check keywords without signing in
             </Button>
-          </div>
-
-          {/* Stats */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 max-w-3xl mx-auto mb-16">
-            {[
-              { target: 10000, suffix: '+', label: 'Resumes Created' },
-              { target: 94, suffix: '%', label: 'ATS Pass Rate' },
-              { target: 3, suffix: 'x', label: 'More Interviews' },
-              { target: 0, suffix: '', label: 'User Rating', display: '4.9' },
-            ].map((stat) => (
-              <div key={stat.label} className="text-center">
-                <div className="text-3xl sm:text-4xl font-bold gradient-text mb-1">
-                  {stat.display ? <span>{stat.display}</span> : <AnimatedCounter target={stat.target} suffix={stat.suffix} />}
-                </div>
-                <div className="text-xs sm:text-sm text-muted-foreground font-medium">{stat.label}</div>
-              </div>
-            ))}
           </div>
 
           {/* Dashboard Preview — static, no motion wrappers */}
@@ -110,7 +89,7 @@ export function HeroSection({ onGetStarted }: { onGetStarted: () => void }) {
                 </div>
                 <div className="flex-1 mx-4">
                   <div className="bg-muted/50 rounded-full h-6 max-w-xs mx-auto flex items-center justify-center">
-                    <span className="text-[10px] text-muted-foreground">resuvio.ai/builder</span>
+                    <span className="text-[10px] text-muted-foreground">Sample resume preview</span>
                   </div>
                 </div>
               </div>
@@ -177,23 +156,6 @@ export function HeroSection({ onGetStarted }: { onGetStarted: () => void }) {
             </div>
           </div>
 
-          {/* Trusted by — CSS marquee, no JS */}
-          <div className="mt-16">
-            <p className="text-xs text-muted-foreground uppercase tracking-widest mb-4 font-medium">
-              Trusted by professionals at
-            </p>
-            <div className="relative overflow-hidden max-w-2xl mx-auto">
-              <div className="absolute left-0 top-0 bottom-0 w-16 bg-gradient-to-r from-background to-transparent z-10" />
-              <div className="absolute right-0 top-0 bottom-0 w-16 bg-gradient-to-l from-background to-transparent z-10" />
-              <div className="flex animate-marquee" style={{ willChange: 'transform' }}>
-                {[...trustedCompanies, ...trustedCompanies].map((brand, i) => (
-                  <span key={`${brand}-${i}`} className="text-sm font-semibold text-muted-foreground/50 whitespace-nowrap mx-6">
-                    {brand}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
         </motion.div>
       </div>
     </section>

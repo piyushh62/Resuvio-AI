@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { motion, useInView } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Sparkles, Github, Star } from 'lucide-react';
+import { ArrowRight, Sparkles, Github } from 'lucide-react';
 
 export function CTASection({ onGetStarted }: { onGetStarted: () => void }) {
   const ref = useRef<HTMLElement>(null);
@@ -50,7 +50,7 @@ export function CTASection({ onGetStarted }: { onGetStarted: () => void }) {
           </h2>
 
           <p className="text-lg text-muted-foreground mb-10 max-w-xl mx-auto">
-            Join thousands of professionals who've landed interviews at top companies. Start building for free today.
+            Start with your experience and tailor your resume to the job you want.
           </p>
 
           {/* CTA buttons */}
@@ -88,7 +88,6 @@ export function CTASection({ onGetStarted }: { onGetStarted: () => void }) {
             transition={{ delay: 0.5 }}
           >
             {[
-              { icon: Star, text: '4.9/5 Rating' },
               { icon: Sparkles, text: 'AI-Powered' },
               { icon: Github, text: 'Open Source' },
             ].map((badge) => {

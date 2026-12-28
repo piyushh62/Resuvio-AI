@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { PageTransition } from "./PageTransition";
@@ -5,27 +6,28 @@ import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import ProtectedRoute from "./ProtectedRoute";
 import Home from "../pages/Home";
-import AnalyzeResume from "../pages/AnalyzeResume";
-import ResumeBuilder from "../pages/ResumeBuilder";
-import JobMatch from "../pages/JobMatch";
-import NotFound from "../pages/NotFound";
 import { DashboardLayout } from "./dashboard/DashboardLayout";
-import DashboardHome from "../pages/dashboard/DashboardHome";
-import CoverLetterGenerator from "../pages/dashboard/CoverLetterGenerator";
-import MyDocuments from "../pages/dashboard/MyDocuments";
-import HelpAndTips from "../pages/dashboard/HelpAndTips";
-import ContactPage from "../pages/ContactPage";
-import PrivacyPolicy from "../pages/PrivacyPolicy";
-import TermsOfService from "../pages/TermsOfService";
-import CookiePolicy from "../pages/CookiePolicy";
-import RefundPolicy from "../pages/RefundPolicy";
-import PricingPage from "../pages/PricingPage";
 
-import BlogPage from "../pages/BlogPage";
-import BlogArticle from "../pages/BlogArticle";
-import ReferralPage from "../pages/ReferralPage";
-import LoginPage from "../pages/LoginPage";
-import SignupPage from "../pages/SignupPage";
+
+const AnalyzeResume = lazy(() => import("../pages/AnalyzeResume"));
+const ResumeBuilder = lazy(() => import("../pages/ResumeBuilder"));
+const JobMatch = lazy(() => import("../pages/JobMatch"));
+const NotFound = lazy(() => import("../pages/NotFound"));
+const DashboardHome = lazy(() => import("../pages/dashboard/DashboardHome"));
+const CoverLetterGenerator = lazy(() => import("../pages/dashboard/CoverLetterGenerator"));
+const MyDocuments = lazy(() => import("../pages/dashboard/MyDocuments"));
+const HelpAndTips = lazy(() => import("../pages/dashboard/HelpAndTips"));
+const ContactPage = lazy(() => import("../pages/ContactPage"));
+const PrivacyPolicy = lazy(() => import("../pages/PrivacyPolicy"));
+const TermsOfService = lazy(() => import("../pages/TermsOfService"));
+const CookiePolicy = lazy(() => import("../pages/CookiePolicy"));
+const RefundPolicy = lazy(() => import("../pages/RefundPolicy"));
+const PricingPage = lazy(() => import("../pages/PricingPage"));
+const BlogPage = lazy(() => import("../pages/BlogPage"));
+const BlogArticle = lazy(() => import("../pages/BlogArticle"));
+const ReferralPage = lazy(() => import("../pages/ReferralPage"));
+const LoginPage = lazy(() => import("../pages/LoginPage"));
+const SignupPage = lazy(() => import("../pages/SignupPage"));
 
 export const AnimatedRoutes = () => {
   const location = useLocation();

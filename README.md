@@ -112,6 +112,7 @@ VITE_FIREBASE_APP_ID=1:123456789:web:abcdef
 ```env
 PORT=3001
 FRONTEND_URL=http://localhost:8080
+ADDITIONAL_FRONTEND_ORIGINS=
 GEMINI_API_KEY=your-gemini-api-key
 GEMINI_MODEL=gemini-2.5-flash
 # Choose one Firebase auth method:
@@ -294,3 +295,9 @@ If you find Resuvio-AI helps you land your dream job, please consider:
   <br/>
   <sub>Empowering job seekers worldwide with AI</sub>
 </div>
+
+### AWS Amplify Gen 3
+
+Select the Basic plan and set the repository root for the app to `frontend`. The Gen 3 configuration builds Vite with the existing Render API by default. Override `VITE_API_BASE_URL` for a separate deployment. Only public Firebase web configuration belongs in Vite. Keep Firebase Admin, Gemini and payment secrets on the Express server.
+
+Keep `FRONTEND_URL` on the API set to the primary site. Set `ADDITIONAL_FRONTEND_ORIGINS` to the exact HTTPS origin assigned by Amplify (comma-separated for multiple sites), then redeploy the API. Add the hosting domain to Firebase Authentication’s authorized domains for provider login. Verify direct navigation to /dashboard/builder, sign-in, the credits endpoint and a test document before directing traffic to the new site. This setup keeps Firestore and the existing accounts.

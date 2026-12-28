@@ -3,7 +3,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
-import PageRefresh from "./components/PageRefresh";
+import { Suspense } from "react";
 import { AnimatedRoutes } from "./components/AnimatedRoutes";
 
 const queryClient = new QueryClient();
@@ -14,8 +14,9 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <PageRefresh />
-        <AnimatedRoutes />
+        <Suspense fallback={<p className="p-8 text-center" role="status">Loading page…</p>}>
+          <AnimatedRoutes />
+        </Suspense>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

@@ -1,3 +1,4 @@
+import { allowedOrigins } from './config/origins';
 import express, { Express, Request, Response } from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
@@ -26,7 +27,7 @@ const port = process.env.PORT || 3001; // Default to 3001 if PORT not in .env
 
 // Middleware
 app.use(cors({
-    origin: process.env.FRONTEND_URL, // Allow requests from the frontend URL specified in .env
+    origin: allowedOrigins(process.env.FRONTEND_URL, process.env.ADDITIONAL_FRONTEND_ORIGINS),
     credentials: true, // Optional: If you need to send cookies or authorization headers
 }));
 app.use(express.json({ limit: '50mb' })); // Parse JSON request bodies (increased limit for large HTML payloads)

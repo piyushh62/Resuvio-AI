@@ -1,0 +1,9 @@
+{
+  "name": "resuvio-ai",
+  "deploy": {
+    "install": "npm ci",
+    "build": "VITE_API_BASE_URL=${VITE_API_BASE_URL:-https://resuvio-ai.onrender.com} npm run build",
+    "output_directory": "dist"
+  },
+  "spa_fallback": "/index.html"
+}
