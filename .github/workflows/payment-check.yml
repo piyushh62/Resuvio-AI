@@ -1,0 +1,30 @@
+name: Payment service checks
+on:
+  workflow_dispatch:
+    inputs:
+      sandbox:
+        description: Create and read one unpaid Razorpay test order
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - name: Check public backend and authentication requirements
+        run: node backend/scripts/check-payment-services.mjs backend
+      - name: Check Razorpay test orders
+        if: inputs.sandbox
+        env:
+          RAZORPAY_TEST_KEY_ID: ${{ secrets.RAZORPAY_TEST_KEY_ID }}
+          RAZORPAY_TEST_KEY_SECRET: ${{ secrets.RAZORPAY_TEST_KEY_SECRET }}
+        run: node backend/scripts/check-payment-services.mjs sandbox

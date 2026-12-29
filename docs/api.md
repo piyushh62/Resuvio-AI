@@ -17,7 +17,6 @@ Complete API documentation for Resuvio-AI backend.
   - [Activity](#activity)
   - [Credits](#credits)
   - [Payments](#payments)
-- [Webhooks](#webhooks)
 - [SDK Examples](#sdk-examples)
 
 ## Base URL
@@ -764,93 +763,27 @@ Public. The response contains `limits` keyed by plan, then feature. Each feature
 
 ### Payments
 
+Use a Firebase bearer token on all three endpoints. The backend reads `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`. Configure automatic capture in Razorpay before accepting payments. Purchases grant one month of access with no automatic renewal.
+
 #### POST /api/payments/create-order
-Create a Razorpay order for subscription.
 
-**Request:**
-```json
-{
-  "planId": "pro_monthly",
-  "currency": "INR"
-}
-```
-
-**Response (200):**
-```json
-{
-  "success": true,
-  "data": {
-    "orderId": "order_abc123",
-    "amount": 99900,
-    "currency": "INR",
-    "keyId": "rzp_test_...",
-    "plan": "pro_monthly"
-  }
-}
-```
+Send `{"plan":"hustler"}` or `{"plan":"closer"}`. The server sets INR 7900 or 17900 paise respectively. The response contains `orderId`, `amount`, `currency`, `plan`, `planName` and `keyId`. Only the public key ID belongs in Checkout.
 
 #### POST /api/payments/verify
-Verify payment signature after Razorpay checkout.
 
-**Request:**
-```json
-{
-  "razorpayOrderId": "order_abc123",
-  "razorpayPaymentId": "pay_xyz789",
-  "razorpaySignature": "signature..."
-}
-```
+Forward the Checkout fields `razorpay_order_id`, `razorpay_payment_id` and `razorpay_signature`. The server verifies the signature and ownership and fetches the payment from Razorpay. Activation requires matching IDs, currency and amount, captured status and no refund. A successful response includes the plan and message. Repeating the same verified callback does not extend the plan.
 
-**Response (200):**
-```json
-{
-  "success": true,
-  "data": {
-    "subscriptionId": "sub_abc123",
-    "plan": "pro_monthly",
-    "status": "active",
-    "currentPeriodEnd": "2024-02-15T10:30:00Z",
-    "creditsAdded": 500
-  }
-}
-```
+A pending capture returns HTTP 409 and a provider lookup failure returns HTTP 503 with code `VERIFY_RETRY`. Retry the original verification using the same checkout response. Do not submit a second payment. Keep the pricing page open during verification. There is no background webhook reconciliation.
 
 #### GET /api/payments/status
-Get current subscription status.
 
-**Response (200):**
-```json
-{
-  "success": true,
-  "data": {
-    "plan": "pro",
-    "status": "active",
-    "currentPeriodEnd": "2024-02-15T10:30:00Z",
-    "cancelAtPeriodEnd": false,
-    "paymentMethod": "razorpay"
-  }
-}
-```
+Returns `plan`, `planName`, `subscribedAt` and `expiresAt`. Expired access falls back to Seeker.
 
----
+#### Service checks
 
-## Webhooks
+Run **Payment service checks** from GitHub Actions on main. By default it checks backend availability, plan limits, CORS and rejection of anonymous requests. For the optional sandbox step, configure matching Actions secrets `RAZORPAY_TEST_KEY_ID` and `RAZORPAY_TEST_KEY_SECRET`. Only test keys are accepted. This creates and fetches one unpaid ₹79 test order. It does not simulate capture or access customer data.
 
-### Razorpay Webhook
-
-**Endpoint:** `POST /api/payments/webhook`
-
-**Headers:**
-```
-X-Razorpay-Signature: <signature>
-Content-Type: application/json
-```
-
-**Events Handled:**
-- `payment.captured` - Activate subscription
-- `payment.failed` - Notify user
-- `subscription.charged` - Renew credits
-- `subscription.cancelled` - Downgrade plan
+For full checkout testing, use a separate staging Firebase project and backend with Razorpay test credentials. Verify the free plan before checkout, complete a test payment, then confirm capture and the plan expiry. Repeat verification to confirm expiry stays unchanged.
 
 ---
 

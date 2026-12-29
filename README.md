@@ -58,7 +58,7 @@
 | **Database** | Cloud Firestore (NoSQL, real-time, auto-scaling) |
 | **Auth** | Firebase Authentication (client + admin SDK) |
 | **AI** | Google Gemini 2.5 Flash (configurable) |
-| **Payments** | Razorpay (subscriptions + one-time) |
+| **Payments** | Razorpay (one-month purchases) |
 | **Testing** | Vitest, React Testing Library, Jest, Supertest |
 | **CI/CD** | GitHub Actions (lint, test, build, deploy) |
 | **Hosting** | Vercel/Netlify (frontend), Cloud Run/Fly.io (backend) |
