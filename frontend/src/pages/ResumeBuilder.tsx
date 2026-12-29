@@ -1280,7 +1280,7 @@ const ResumeBuilder = () => {
         <Button variant="ghost" size="sm" className="h-9 px-4 text-xs font-medium hover:bg-violet-500/10 hover:text-violet-600 rounded-xl transition-colors" onClick={openSwitchTemplate}>
           <LayoutTemplate className="mr-2 h-4 w-4" /> Template
         </Button>
-        <Button variant="ghost" size="sm" className="h-9 px-4 text-xs font-medium hover:bg-blue-500/10 hover:text-blue-600 rounded-xl transition-colors" onClick={printPreview}>
+        <Button variant="ghost" size="sm" className="h-9 px-4 text-xs font-medium hover:bg-blue-500/10 hover:text-blue-600 rounded-xl transition-colors" onClick={() => printPreview("pdf")}>
           <Download className="mr-2 h-4 w-4" /> Save PDF
         </Button>
         <span className={cn("text-xs font-semibold px-2 py-1 rounded-md", savedState === "saved" ? "text-emerald-600 bg-emerald-500/10" : "text-amber-600 bg-amber-500/10")}>

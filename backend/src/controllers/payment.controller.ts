@@ -1,6 +1,7 @@
 import { Request as ExpressRequest, Response } from 'express';
 import admin from 'firebase-admin';
 import crypto from 'crypto';
+import { effectivePlan } from '../models/credit.model';
 
 interface CustomRequest extends ExpressRequest {
     user?: admin.auth.DecodedIdToken;
@@ -31,32 +32,19 @@ export const createOrder = async (req: CustomRequest, res: Response): Promise<vo
         return;
     }
 
-    const { plan } = req.body;
+    const { plan } = req.body ?? {};
 
-    if (!plan || !PLAN_PRICES[plan]) {
+    if (plan !== 'hustler' && plan !== 'closer') {
         res.status(400).json({ message: 'Invalid plan. Choose from: hustler, closer' });
         return;
     }
 
     try {
-        // Dynamically import Razorpay (to avoid crash if not installed)
-        let Razorpay;
-        try {
-            Razorpay = (await import('razorpay')).default;
-        } catch {
-            // Razorpay not installed — return mock order for development
-            console.log('[payments]: Razorpay not installed. Returning mock order.');
-            const mockOrderId = `order_mock_${Date.now()}`;
-            res.status(200).json({
-                orderId: mockOrderId,
-                amount: PLAN_PRICES[plan],
-                currency: 'INR',
-                plan,
-                planName: PLAN_NAMES[plan],
-                mock: true,
-            });
+        if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+            res.status(503).json({ message: 'Payments are not configured' });
             return;
         }
+        const Razorpay = (await import('razorpay')).default;
 
         const razorpay = new Razorpay({
             key_id: process.env.RAZORPAY_KEY_ID || '',
@@ -66,7 +54,7 @@ export const createOrder = async (req: CustomRequest, res: Response): Promise<vo
         const options = {
             amount: PLAN_PRICES[plan],
             currency: 'INR',
-            receipt: `receipt_${userId}_${plan}_${Date.now()}`,
+            receipt: `res_${crypto.randomBytes(16).toString('hex')}`,
             notes: {
                 userId,
                 plan,
@@ -98,7 +86,7 @@ export const createOrder = async (req: CustomRequest, res: Response): Promise<vo
     } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : 'Unknown error';
         console.error('[payments]: Error creating order:', msg);
-        res.status(500).json({ message: 'Failed to create payment order', error: msg });
+        res.status(500).json({ message: 'Failed to create payment order' });
     }
 };
 
@@ -114,9 +102,11 @@ export const verifyPayment = async (req: CustomRequest, res: Response): Promise<
         return;
     }
 
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body ?? {};
 
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+    if (typeof razorpay_order_id !== 'string' || !/^order_[a-zA-Z0-9]+$/.test(razorpay_order_id) ||
+        typeof razorpay_payment_id !== 'string' || !/^pay_[a-zA-Z0-9]+$/.test(razorpay_payment_id) ||
+        typeof razorpay_signature !== 'string' || !/^[a-f0-9]{64}$/.test(razorpay_signature)) {
         res.status(400).json({ message: 'Missing payment verification fields' });
         return;
     }
@@ -125,16 +115,7 @@ export const verifyPayment = async (req: CustomRequest, res: Response): Promise<
         // Verify signature
         const secret = process.env.RAZORPAY_KEY_SECRET || '';
         if (!secret) {
-            console.log('[payments]: RAZORPAY_KEY_SECRET not set. Skipping verification (dev mode).');
-            // In dev mode, trust the payment and activate plan
-            const paymentDoc = await db.collection('payments').doc(razorpay_order_id).get();
-            if (paymentDoc.exists) {
-                const plan = paymentDoc.data()?.plan;
-                await activatePlan(userId, plan);
-                res.status(200).json({ message: 'Payment verified (dev mode)', plan });
-            } else {
-                res.status(200).json({ message: 'Payment received (dev mode)' });
-            }
+            res.status(503).json({ message: 'Payments are not configured' });
             return;
         }
 
@@ -143,40 +124,43 @@ export const verifyPayment = async (req: CustomRequest, res: Response): Promise<
             .update(`${razorpay_order_id}|${razorpay_payment_id}`)
             .digest('hex');
 
-        if (expectedSignature !== razorpay_signature) {
+        if (!crypto.timingSafeEqual(Buffer.from(expectedSignature), Buffer.from(razorpay_signature))) {
             res.status(400).json({ message: 'Payment verification failed: invalid signature' });
             return;
         }
 
-        // Get order details
-        const paymentDoc = await db.collection('payments').doc(razorpay_order_id).get();
-        if (!paymentDoc.exists) {
-            res.status(404).json({ message: 'Order not found' });
-            return;
-        }
+        const ref = db.collection('payments').doc(razorpay_order_id);
+        const result = await db.runTransaction(async tx => {
+            const order = (await tx.get(ref)).data();
+            if (!order) return { status: 404, message: 'Order not found' };
+            if (order.userId !== userId) return { status: 403, message: 'Order belongs to another user' };
+            const { plan } = order;
+            if (order.status === 'verified' && order.paymentId === razorpay_payment_id) {
+                return { status: 200, message: 'Payment already verified', plan };
+            }
+            if (order.status !== 'created' || (plan !== 'hustler' && plan !== 'closer') ||
+                order.currency !== 'INR' || Number(order.amount) !== PLAN_PRICES[plan]) {
+                return { status: 409, message: 'Invalid order state' };
+            }
 
-        const orderData = paymentDoc.data()!;
-
-        // Update payment record
-        await db.collection('payments').doc(razorpay_order_id).update({
-            paymentId: razorpay_payment_id,
-            signature: razorpay_signature,
-            status: 'verified',
-            verifiedAt: admin.firestore.Timestamp.now(),
+            const now = admin.firestore.Timestamp.now();
+            const expiry = now.toDate();
+            const day = expiry.getUTCDate();
+            expiry.setUTCMonth(expiry.getUTCMonth() + 2, 0);
+            expiry.setUTCDate(Math.min(day, expiry.getUTCDate()));
+            tx.update(ref, { paymentId: razorpay_payment_id, status: 'verified', verifiedAt: now });
+            tx.set(db.collection('users').doc(userId), {
+                plan, subscribedAt: now, planExpiresAt: admin.firestore.Timestamp.fromDate(expiry),
+            }, { merge: true });
+            return { status: 200, message: 'Payment verified successfully', plan };
         });
-
-        // Activate plan for user
-        await activatePlan(userId, orderData.plan);
-
-        res.status(200).json({
-            message: 'Payment verified successfully',
-            plan: orderData.plan,
-        });
+        const { status, ...body } = result;
+        res.status(status).json(body);
 
     } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : 'Unknown error';
         console.error('[payments]: Error verifying payment:', msg);
-        res.status(500).json({ message: 'Payment verification failed', error: msg });
+        res.status(500).json({ message: 'Payment verification failed' });
     }
 };
 
@@ -193,11 +177,12 @@ export const getPaymentStatus = async (req: CustomRequest, res: Response): Promi
 
     try {
         const userDoc = await db.collection('users').doc(userId).get();
-        const userData = userDoc.exists ? userDoc.data() : null;
+        const userData = userDoc.data();
+        const plan = effectivePlan(userData);
 
         res.status(200).json({
-            plan: userData?.plan || 'seeker',
-            planName: PLAN_NAMES[userData?.plan] || 'Seeker (Free)',
+            plan,
+            planName: PLAN_NAMES[plan] || 'Seeker (Free)',
             subscribedAt: userData?.subscribedAt || null,
             expiresAt: userData?.planExpiresAt || null,
         });
@@ -205,24 +190,6 @@ export const getPaymentStatus = async (req: CustomRequest, res: Response): Promi
     } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : 'Unknown error';
         console.error('[payments]: Error fetching status:', msg);
-        res.status(500).json({ message: 'Error fetching payment status', error: msg });
+        res.status(500).json({ message: 'Error fetching payment status' });
     }
 };
-
-/**
- * Helper: Activate a plan for a user in Firestore.
- */
-async function activatePlan(userId: string, plan: string): Promise<void> {
-    const now = admin.firestore.Timestamp.now();
-    const expiresAt = admin.firestore.Timestamp.fromDate(
-        new Date(now.toDate().getFullYear(), now.toDate().getMonth() + 1, now.toDate().getDate())
-    );
-
-    await db.collection('users').doc(userId).set({
-        plan,
-        subscribedAt: now,
-        planExpiresAt: expiresAt,
-    }, { merge: true });
-
-    console.log(`[payments]: Activated ${plan} plan for user ${userId}`);
-}

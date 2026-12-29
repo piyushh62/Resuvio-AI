@@ -119,18 +119,14 @@ export default function PricingPage() {
     try {
       // Create order on backend
       const res = await apiClient.post("/api/payments/create-order", { plan: planId });
-      const { orderId, amount, currency, keyId, mock } = res.data;
-
-      if (mock) {
-        toast.success("Plan activated (development mode)! Redirecting to dashboard...");
-        setTimeout(() => navigate("/dashboard"), 1500);
+      const { orderId, amount, currency, keyId } = res.data;
+      const { Razorpay } = window as Window & {
+        Razorpay?: new (options: Record<string, unknown>) => { open(): void };
+      };
+      if (!Razorpay || !keyId || !orderId) {
+        toast.error("Checkout is unavailable. Please reload and try again.");
         return;
       }
-
-      // Open Razorpay Checkout
-      const { Razorpay } = window as Window & {
-        Razorpay: new (options: Record<string, unknown>) => { open(): void };
-      };
       const rzp = new Razorpay({
         key: keyId,
         amount,

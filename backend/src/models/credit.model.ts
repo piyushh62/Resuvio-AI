@@ -34,6 +34,12 @@ export const CREDIT_LIMITS: Record<string, Record<string, number>> = {
     },
 };
 
+export function effectivePlan(user?: admin.firestore.DocumentData): CreditUsage['plan'] {
+    const plan = user?.plan;
+    if (plan !== 'hustler' && plan !== 'closer') return 'seeker';
+    return user?.planExpiresAt?.toMillis?.() > Date.now() ? plan : 'seeker';
+}
+
 // Human-readable feature names
 export const FEATURE_LABELS: Record<string, string> = {
     resumeAnalysis: 'Resume Analysis',
