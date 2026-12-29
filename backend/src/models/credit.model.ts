@@ -9,6 +9,9 @@ export interface CreditUsage {
     plan: 'seeker' | 'hustler' | 'closer'; // Current plan
 }
 
+// Public usage clients display this sentinel as unlimited.
+export const UNLIMITED = 999;
+
 // Default credit limits per plan per feature
 export const CREDIT_LIMITS: Record<string, Record<string, number>> = {
     seeker: {
@@ -19,18 +22,18 @@ export const CREDIT_LIMITS: Record<string, Record<string, number>> = {
         pdfDownload: 3,
     },
     hustler: {
-        resumeAnalysis: 999,  // "Unlimited" represented as high number
+        resumeAnalysis: UNLIMITED,
         jobMatch: 20,
         coverLetter: 10,
         aiAssist: 50,
-        pdfDownload: 999,
+        pdfDownload: UNLIMITED,
     },
     closer: {
-        resumeAnalysis: 999,
-        jobMatch: 999,
-        coverLetter: 999,
-        aiAssist: 999,
-        pdfDownload: 999,
+        resumeAnalysis: UNLIMITED,
+        jobMatch: UNLIMITED,
+        coverLetter: UNLIMITED,
+        aiAssist: UNLIMITED,
+        pdfDownload: UNLIMITED,
     },
 };
 

@@ -287,15 +287,13 @@ Analyze resume with AI.
       "skills": "Well-organized, consider grouping by category",
       "projects": "Impressive variety"
     },
-    "creditsUsed": 5,
-    "creditsRemaining": 95,
     "createdAt": "2024-01-15T11:00:00Z"
   }
 }
 ```
 
 **Errors:**
-- `402` - Insufficient credits
+- `429` - Monthly limit reached or all remaining credits in use
 - `404` - Resume not found
 - `503` - AI service unavailable
 
@@ -476,9 +474,7 @@ Generate a complete resume from scratch using AI.
     "workspaceId": "workspace-new789",
     "title": "Senior Frontend Engineer Resume",
     "template": "modern",
-    "data": { ... },
-    "creditsUsed": 5,
-    "creditsRemaining": 90
+    "data": { ... }
   }
 }
 ```
@@ -503,9 +499,7 @@ Get AI assistance for a specific section.
 {
   "success": true,
   "data": {
-    "suggestion": "Led development of 3 React applications serving 100K+ users, improving load times by 40% through code splitting and lazy loading",
-    "creditsUsed": 1,
-    "creditsRemaining": 89
+    "suggestion": "Led development of 3 React applications serving 100K+ users, improving load times by 40% through code splitting and lazy loading"
   }
 }
 ```
@@ -529,9 +523,7 @@ Authorization: Bearer <token>
     "workspaceId": "workspace-parsed123",
     "title": "Parsed Resume - John Doe",
     "template": "modern",
-    "data": { ... },
-    "creditsUsed": 2,
-    "creditsRemaining": 87
+    "data": { ... }
   }
 }
 ```
@@ -609,8 +601,6 @@ Match a resume against a job description.
       "missing": ["GraphQL", "Next.js", "Team Lead", "Mentoring"]
     },
     "atsScore": 82,
-    "creditsUsed": 3,
-    "creditsRemaining": 84,
     "createdAt": "2024-01-15T16:00:00Z"
   }
 }
@@ -645,8 +635,6 @@ Generate a cover letter for a job application.
     "content": "Dear Jane Smith,\n\nI am writing to express my interest in the Senior Frontend Engineer position at Tech Corp...",
     "jobTitle": "Senior Frontend Engineer",
     "company": "Tech Corp",
-    "creditsUsed": 2,
-    "creditsRemaining": 82,
     "createdAt": "2024-01-15T16:30:00Z"
   }
 }
@@ -750,71 +738,27 @@ Get user's recent activity.
 
 ### Credits
 
-#### GET /api/credits/usage
-Get current user's credit usage.
+Each successful operation counts once against its feature. Routes below are relative to `/api`.
 
-**Response (200):**
-```json
-{
-  "success": true,
-  "data": {
-    "plan": "pro",
-    "creditsUsed": 18,
-    "creditsLimit": 500,
-    "creditsRemaining": 482,
-    "resetDate": "2024-02-01T00:00:00Z",
-    "usageByFeature": {
-      "resume_analysis": 10,
-      "job_matching": 6,
-      "cover_letter": 4,
-      "builder_generate": 15,
-      "builder_assist": 3,
-      "builder_parse": 4
-    },
-    "history": [
-      {
-        "amount": -5,
-        "type": "usage",
-        "description": "Resume analysis",
-        "createdAt": "2024-01-15T11:00:00Z"
-      }
-    ]
-  }
-}
-```
+| Feature | Routes | Seeker | Hustler | Closer |
+| --- | --- | ---: | ---: | ---: |
+| resumeAnalysis | POST /resumes/:resumeId/analyze and /builder/workspace/:resumeId/analyze | 3 | Unlimited | Unlimited |
+| jobMatch | POST /match/resume-job | 3 | 20 | Unlimited |
+| coverLetter | POST /cover-letter/generate | 2 | 10 | Unlimited |
+| aiAssist | POST /builder/assist and /builder/generate | 5 | 50 | Unlimited |
+| pdfDownload | POST /builder/export with format pdf and GET /builder/download/:generatedResumeId | 3 | Unlimited | Unlimited |
+
+DOCX exports, editing, saving, parsing and the local keyword comparison do not use these allowances. The current plan applies immediately. Usage resets at midnight UTC on the first day of each month.
+
+Requests reserve a slot before work starts. A completed 2xx response consumes the slot. Errors and interrupted responses release it. The next request ignores abandoned reservations after 15 minutes. HTTP 429 returns `message`, `feature`, `used`, `pending`, `limit`, `plan` and `upgradeUrl`. If pending work occupies the last slot, wait for completion before retrying.
+
+#### GET /api/credits/usage
+
+Requires authentication. The response contains the current `plan` and a `usage` object keyed by feature. Each entry includes `used`, `limit`, `remaining` and `label`. Usage reflects completed operations once their Firestore transactions settle.
 
 #### GET /api/credits/limits
-Get credit limits for all plans (public).
 
-**Response (200):**
-```json
-{
-  "success": true,
-  "data": {
-    "free": {
-      "monthlyCredits": 10,
-      "features": ["resume_analysis", "job_matching", "cover_letter"],
-      "limits": {
-        "resume_uploads": 5,
-        "builder_workspaces": 2
-      }
-    },
-    "pro": {
-      "monthlyCredits": 500,
-      "features": ["all"],
-      "limits": {
-        "resume_uploads": -1,
-        "builder_workspaces": -1
-      }
-    },
-    "enterprise": {
-      "monthlyCredits": -1,
-      "features": ["all", "api_access", "priority_support"],
-      "limits": {}
-    }
-  }
-}
-```
+Public. The response contains `limits` keyed by plan, then feature. Each feature has a numeric `limit` and display `label`. A limit of 999 represents unlimited use. Ignore the numeric remaining count for unlimited features.
 
 ---
 

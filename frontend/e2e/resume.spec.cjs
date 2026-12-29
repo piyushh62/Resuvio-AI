@@ -56,6 +56,12 @@ test.beforeEach(async ({ page }) => {
       const response = await route.fetch({ url: 'http://127.0.0.1:' + server.address().port + pathname });
       return route.fulfill({ response });
     }
+    if (pathname === '/api/credits/usage') {
+      return route.fulfill({ json: {
+        plan: 'seeker',
+        usage: { pdfDownload: { label: 'PDF Downloads', used: 2, limit: 3, remaining: 1 } },
+      } });
+    }
     if (pathname === '/api/resumes') return route.fulfill({ json: { resumes: [] } });
     if (pathname === '/api/builder/generated') return route.fulfill({ json: { generatedResumes: [] } });
     if (pathname === '/api/activity/recent') return route.fulfill({ json: [] });
@@ -87,6 +93,8 @@ test('invalid credentials keep the builder protected', async ({ page }) => {
 test('sign in, start a resume and download a PDF with the entered name', async ({ page }) => {
   await login(page, password);
   await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByText('PDF Downloads', { exact: true })).toBeVisible();
+  await expect(page.getByText('1 remaining', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: /Build New Resume/ }).click();
   await expect(page).toHaveURL(/\/dashboard\/builder$/);
   await page.getByRole('dialog').getByRole('button').first().click();

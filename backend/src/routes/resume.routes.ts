@@ -1,3 +1,4 @@
+import { checkCredits } from '../middleware/credit.middleware';
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.middleware';
 // Import controller and multer config
@@ -25,6 +26,7 @@ router.post(
 router.post(
     '/:resumeId/analyze',
     authenticateToken,
+    checkCredits('resumeAnalysis'),
     analyzeResume // Call the analysis controller function
 );
 

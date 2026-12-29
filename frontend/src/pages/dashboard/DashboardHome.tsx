@@ -1,3 +1,4 @@
+import UsageWidget from "@/components/dashboard/UsageWidget";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
@@ -345,6 +346,7 @@ export default function DashboardHome() {
           transition={{ duration: 0.5, delay: 0.3 }}
           className="space-y-6"
         >
+          <UsageWidget />
           {/* Resume Score Visualization */}
           <Card className="border border-border/40 shadow-sm bg-card/60 backdrop-blur-md">
             <CardHeader className="pb-2">

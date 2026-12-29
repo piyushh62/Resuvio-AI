@@ -1,3 +1,4 @@
+import { checkCredits } from '../middleware/credit.middleware';
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.middleware';
 import upload from '../config/multer.config';
@@ -30,6 +31,7 @@ router.get(
 router.post(
     '/generate',
     authenticateToken, // Ensure user is authenticated
+    checkCredits('aiAssist'),
     generateResume // Use the controller function
 );
 
@@ -58,6 +60,7 @@ router.get(
 router.post(
     '/assist',
     authenticateToken,
+    checkCredits('aiAssist'),
     aiAssistResumeField
 );
 
@@ -80,6 +83,7 @@ router.post(
 router.get(
     '/download/:generatedResumeId',
     authenticateToken, // Ensure user is authenticated
+    (req, res, next) => req.method === 'HEAD' ? next() : checkCredits('pdfDownload')(req, res, next),
     downloadGeneratedResume // Use the download controller function
 );
 
@@ -101,6 +105,7 @@ router.post(
 router.post(
     '/export',
     authenticateToken,
+    (req, res, next) => req.body?.format === 'pdf' ? checkCredits('pdfDownload')(req, res, next) : next(),
     exportResume
 );
 
@@ -108,6 +113,7 @@ router.post(
 router.post(
     '/workspace/:resumeId/analyze',
     authenticateToken,
+    checkCredits('resumeAnalysis'),
     analyzeWorkspaceResume
 );
 
