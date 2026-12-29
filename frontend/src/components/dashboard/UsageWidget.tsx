@@ -60,7 +60,7 @@ export default function UsageWidget() {
     );
   }
 
-  if (!data) return null;
+  if (!data?.usage) return null;
 
   const planLabels: Record<string, { label: string; color: string }> = {
     seeker: { label: "Seeker (Free)", color: "bg-slate-100 text-slate-700" },
@@ -92,21 +92,17 @@ export default function UsageWidget() {
           return (
             <div key={key}>
               <div className="flex justify-between items-center mb-1">
-                <span className="text-xs text-slate-600">{item.label}</span>
-                <span className="text-xs font-medium text-slate-800">
+                <span className="text-xs text-muted-foreground">{item.label}</span>
+                <span className="text-xs font-medium text-foreground">
                   {item.used}
-                  {isUnlimited ? "" : `/${item.limit}`}
+                  {isUnlimited ? " used · Unlimited" : `/${item.limit}`}
                 </span>
               </div>
-              {isUnlimited ? (
-                <div className="h-2 bg-green-100 rounded-full overflow-hidden">
-                  <div className="h-full bg-green-400 rounded-full" style={{ width: "15%" }}></div>
-                </div>
-              ) : (
-                <Progress value={percentage} className="h-2" />
+              {!isUnlimited && (
+                <Progress aria-label={item.label} value={percentage} className="h-2" />
               )}
-              {!isUnlimited && percentage >= 80 && (
-                <p className="text-[10px] text-amber-600 mt-0.5">
+              {!isUnlimited && (
+                <p className={percentage >= 80 ? "text-xs text-amber-600 mt-1" : "text-xs text-muted-foreground mt-1"}>
                   {item.remaining} remaining
                 </p>
               )}
@@ -114,6 +110,7 @@ export default function UsageWidget() {
           );
         })}
 
+        <p className="text-xs text-muted-foreground">Resets on the first of each month at 00:00 UTC.</p>
         {/* Upgrade CTA for free plan */}
         {isFreePlan && (
           <div className="pt-3 border-t border-slate-100">

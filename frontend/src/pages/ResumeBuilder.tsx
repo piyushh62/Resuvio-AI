@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useResumeHistory } from "@/hooks/useResumeHistory";
 import { toast } from "sonner";
+import { isAxiosError } from "axios";
 import apiClient from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
@@ -429,10 +430,13 @@ const ResumeBuilder = () => {
       document.body.appendChild(link);
       link.click();
       link.parentNode?.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
 
       toast.success(`${format.toUpperCase()} downloaded successfully!`);
     } catch (e) {
-      toast.error(`Failed to generate ${format.toUpperCase()}.`);
+      toast.error(isAxiosError(e) && e.response?.status === 429
+        ? "PDF download limit reached. Check your monthly usage or try again later."
+        : `Failed to generate ${format.toUpperCase()}.`);
     } finally {
       // Restore styles
       if (format === 'pdf' && printPage) {

@@ -1,3 +1,4 @@
+import { checkCredits } from '../middleware/credit.middleware';
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.middleware';
 import upload from '../config/multer.config'; // Import multer configuration
@@ -11,6 +12,7 @@ router.post(
     '/resume-job',
     authenticateToken, // Ensure user is authenticated
     upload.single('resumeFile'), // Handle single file upload named 'resumeFile'
+    checkCredits('jobMatch'),
     matchResumeToJob // Use the controller function
 );
 

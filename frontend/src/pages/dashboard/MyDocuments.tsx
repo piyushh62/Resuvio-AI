@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Download, Edit, FileText, MoreHorizontal, Plus, CircleDashed, AlertTriangle, UploadCloud, Bot, Copy, Trash2, PencilLine, Share2, Printer, BarChart3, Sparkles, Target, ScrollText, Zap, LayoutTemplate, Layers, FileEdit } from "lucide-react";
 import { toast } from "sonner";
+import { isAxiosError } from 'axios';
 import apiClient from '@/lib/api';
 import { format } from 'date-fns';
 import { Skeleton } from "@/components/ui/skeleton";
@@ -208,12 +209,19 @@ export default function MyDocuments() {
     }
   };
 
-  const handleDownloadGenerated = (id: string) => {
-    if (apiClient.defaults.baseURL) {
-      const downloadUrl = `${apiClient.defaults.baseURL}/api/builder/download/${id}`;
-      window.open(downloadUrl, '_blank');
-    } else {
-      toast.error("Download URL not configured");
+  const handleDownloadGenerated = async (id: string) => {
+    try {
+      const { data } = await apiClient.get<Blob>(`/api/builder/download/${encodeURIComponent(id)}`, { responseType: 'blob' });
+      const url = URL.createObjectURL(data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `generated_resume_${id}.pdf`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      toast.error(isAxiosError(error) && error.response?.status === 429
+        ? 'PDF download limit reached. Check your monthly usage or try again later.'
+        : 'Failed to download resume.');
     }
   };
 
