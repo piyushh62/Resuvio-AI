@@ -1,0 +1,103 @@
+const { test, expect } = require('@playwright/test');
+const { execFileSync } = require('node:child_process');
+const { readFileSync } = require('node:fs');
+const { createRequire } = require('node:module');
+const backend = createRequire(require.resolve('../../backend/package.json'));
+const express = backend('express');
+const { exportResume } = backend('./dist/controllers/export.controller');
+const { authenticateToken } = backend('./dist/middleware/auth.middleware');
+const admin = backend('firebase-admin');
+
+const email = 'candidate@example.test';
+const password = 'Example-Only-123';
+const now = Math.floor(Date.now() / 1000);
+const claims = { sub: 'candidate', iat: now, auth_time: now, exp: now + 3600 };
+const idToken = 'test.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.test';
+const user = { localId: claims.sub, email, emailVerified: true };
+let server;
+
+test.beforeAll(async () => {
+  // Replace only Firebase verification in this isolated Node process.
+  const auth = admin.initializeApp({ projectId: 'test' }).auth();
+  auth.verifyIdToken = async token => {
+    if (token !== idToken) throw new Error('Unexpected test token');
+    return { uid: claims.sub };
+  };
+  const app = express();
+  app.use(express.json({ limit: '50mb' }));
+  app.post('/api/builder/export', authenticateToken, exportResume);
+  await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
+});
+
+test.afterAll(async () => {
+  server?.close();
+  await admin.app().delete();
+});
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/*', async route => {
+    const request = route.request();
+    const { hostname, pathname } = new URL(request.url());
+    if (hostname === 'identitytoolkit.googleapis.com') {
+      if (pathname.endsWith(':signInWithPassword')) {
+        const input = request.postDataJSON();
+        if (input.email !== email || input.password !== password) {
+          return route.fulfill({ status: 400, json: { error: { message: 'INVALID_LOGIN_CREDENTIALS' } } });
+        }
+        return route.fulfill({ json: { ...user, idToken, refreshToken: 'test', expiresIn: '3600' } });
+      }
+      if (pathname.endsWith(':lookup')) return route.fulfill({ json: { users: [user] } });
+    }
+    if (hostname === 'securetoken.googleapis.com') {
+      return route.fulfill({ json: { access_token: idToken, refresh_token: 'test', expires_in: '3600' } });
+    }
+    if (hostname !== '127.0.0.1') return route.abort();
+    if (pathname === '/api/builder/export') {
+      const response = await route.fetch({ url: 'http://127.0.0.1:' + server.address().port + pathname });
+      return route.fulfill({ response });
+    }
+    if (pathname === '/api/resumes') return route.fulfill({ json: { resumes: [] } });
+    if (pathname === '/api/builder/generated') return route.fulfill({ json: { generatedResumes: [] } });
+    if (pathname === '/api/activity/recent') return route.fulfill({ json: [] });
+    return route.continue();
+  });
+});
+
+test('export rejects an anonymous request', async ({ request }) => {
+  const response = await request.post('http://127.0.0.1:' + server.address().port + '/api/builder/export', {
+    data: { format: 'pdf', html: '<p>Anonymous</p>' },
+  });
+  expect(response.status()).toBe(401);
+});
+
+async function login(page, secret) {
+  await page.goto('/dashboard/builder');
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByPlaceholder('example@mail.com').fill(email);
+  await page.getByPlaceholder('Enter your password').fill(secret);
+  await page.locator('form button[type=submit]').click();
+}
+
+test('invalid credentials keep the builder protected', async ({ page }) => {
+  await login(page, 'wrong');
+  await expect(page.getByText('Invalid email or password.').first()).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('sign in, start a resume and download a PDF with the entered name', async ({ page }) => {
+  await login(page, password);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.getByRole('link', { name: /Build New Resume/ }).click();
+  await expect(page).toHaveURL(/\/dashboard\/builder$/);
+  await page.getByRole('dialog').getByRole('button').first().click();
+  await page.getByText('Start from scratch').click();
+  await page.getByRole('textbox', { name: 'Full Name' }).fill('Asha Patel');
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save as PDF' }).click();
+  const pdf = await downloaded;
+  expect(pdf.suggestedFilename()).toBe('Asha_Patel.pdf');
+  const path = await pdf.path();
+  expect(readFileSync(path).subarray(0, 5).toString()).toBe('%PDF-');
+  const text = execFileSync('pdftotext', [path, '-'], { encoding: 'utf8' });
+  expect(text.replace(/\s/g, '')).toMatch(/AshaPatel/i);
+});

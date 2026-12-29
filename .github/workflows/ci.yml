@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: '20.x'
+  NODE_VERSION: '22.x'
 
 jobs:
   frontend:
@@ -50,6 +50,8 @@ jobs:
         run: npm run build
 
   backend:
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: "true"
     name: Backend ✅
     runs-on: ubuntu-latest
     defaults:
@@ -83,3 +85,15 @@ jobs:
 
       - name: Build backend (verify no errors)
         run: npm run build
+
+      - name: Install browser test dependencies
+        working-directory: ./frontend/e2e
+        run: |
+          npm --prefix .. ci
+          npm ci
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y poppler-utils
+
+      - name: Verify login and resume PDF download
+        working-directory: ./frontend/e2e
+        run: npm test
