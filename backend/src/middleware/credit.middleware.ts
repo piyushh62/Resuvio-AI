@@ -1,6 +1,6 @@
 import { Request as ExpressRequest, Response, NextFunction } from 'express';
 import admin from 'firebase-admin';
-import { CREDIT_LIMITS } from '../models/credit.model';
+import { effectivePlan, CREDIT_LIMITS } from '../models/credit.model';
 
 interface CustomRequest extends ExpressRequest {
     user?: admin.auth.DecodedIdToken;
@@ -24,76 +24,35 @@ export const checkCredits = (feature: string) => {
 
         try {
             const creditRef = db.collection('credits').doc(`${userId}_${feature}`);
-            const creditDoc = await creditRef.get();
-
-            let plan = 'seeker'; // default plan
-
-            // Check user's subscription plan (from users collection or default to seeker)
-            const userDoc = await db.collection('users').doc(userId).get();
-            if (userDoc.exists) {
-                plan = userDoc.data()?.plan || 'seeker';
-            }
-
-            const limit = CREDIT_LIMITS[plan]?.[feature] ?? 999;
-
-            if (!creditDoc.exists) {
-                // First time using this feature — create the record
-                const now = admin.firestore.Timestamp.now();
-                const resetDate = admin.firestore.Timestamp.fromDate(
-                    new Date(now.toDate().getFullYear(), now.toDate().getMonth() + 1, 1) // 1st of next month
-                );
-
-                await creditRef.set({
-                    userId,
-                    feature,
-                    used: 1,
-                    limit,
-                    plan,
-                    resetDate,
-                });
-
-                req.userPlan = plan;
-                next();
-                return;
-            }
-
-            const creditData = creditDoc.data()!;
-
-            // Check if credits need to be reset (new billing cycle)
-            const now = admin.firestore.Timestamp.now();
-            if (creditData.resetDate && now.toMillis() >= creditData.resetDate.toMillis()) {
-                // Reset credits for new billing cycle
-                const resetDate = admin.firestore.Timestamp.fromDate(
-                    new Date(now.toDate().getFullYear(), now.toDate().getMonth() + 1, 1)
-                );
-                await creditRef.update({ used: 1, limit, plan, resetDate });
-                req.userPlan = plan;
-                next();
-                return;
-            }
-
-            // Check if limit reached
-            if (creditData.used >= creditData.limit) {
+            const result = await db.runTransaction(async tx => {
+                const user = await tx.get(db.collection('users').doc(userId));
+                const plan = effectivePlan(user.data());
+                const limit = CREDIT_LIMITS[plan][feature];
+                if (limit === undefined) throw new Error('Unknown credit feature');
+                const credit = (await tx.get(creditRef)).data();
+                const now = new Date();
+                const reset = !credit?.resetDate || credit.resetDate.toMillis() <= now.getTime();
+                const used = reset ? 0 : credit.used;
+                if (used >= limit) return { plan, limit, used, allowed: false };
+                const resetDate = reset
+                    ? admin.firestore.Timestamp.fromDate(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)))
+                    : credit.resetDate;
+                tx.set(creditRef, { userId, feature, used: used + 1, limit, plan, resetDate }, { merge: true });
+                return { plan, allowed: true };
+            });
+            if (!result.allowed) {
                 res.status(429).json({
-                    message: `Monthly limit reached for this feature.`,
-                    feature,
-                    used: creditData.used,
-                    limit: creditData.limit,
-                    plan,
-                    upgradeUrl: '/pricing',
+                    message: 'Monthly limit reached for this feature.',
+                    feature, used: result.used, limit: result.limit, plan: result.plan, upgradeUrl: '/pricing',
                 });
                 return;
             }
-
-            // Increment usage
-            await creditRef.update({ used: admin.firestore.FieldValue.increment(1) });
-            req.userPlan = plan;
+            req.userPlan = result.plan;
             next();
-
         } catch (error: unknown) {
             const msg = error instanceof Error ? error.message : 'Unknown error';
             console.error('[credits]: Error checking credits:', msg);
-            res.status(500).json({ message: 'Error checking credits', error: msg });
+            res.status(500).json({ message: 'Error checking credits' });
         }
     };
 };

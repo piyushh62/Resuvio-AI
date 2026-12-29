@@ -1,6 +1,6 @@
 import { Request as ExpressRequest, Response } from 'express';
 import admin from 'firebase-admin';
-import { CREDIT_LIMITS, FEATURE_LABELS } from '../models/credit.model';
+import { effectivePlan, CREDIT_LIMITS, FEATURE_LABELS } from '../models/credit.model';
 
 interface CustomRequest extends ExpressRequest {
     user?: admin.auth.DecodedIdToken;
@@ -24,7 +24,7 @@ export const getUsage = async (req: CustomRequest, res: Response): Promise<void>
         let plan = 'seeker';
         const userDoc = await db.collection('users').doc(userId).get();
         if (userDoc.exists) {
-            plan = userDoc.data()?.plan || 'seeker';
+            plan = effectivePlan(userDoc.data());
         }
 
         // Get all credit records for this user
@@ -49,6 +49,7 @@ export const getUsage = async (req: CustomRequest, res: Response): Promise<void>
         snapshot.forEach((doc) => {
             const data = doc.data();
             const feature = data.feature as string;
+            if (data.resetDate && data.resetDate.toMillis() <= Date.now()) return;
             if (usageData[feature]) {
                 usageData[feature].used = data.used || 0;
                 usageData[feature].remaining = Math.max(0, (usageData[feature].limit - (data.used || 0)));
@@ -63,7 +64,7 @@ export const getUsage = async (req: CustomRequest, res: Response): Promise<void>
     } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : 'Unknown error';
         console.error('[credits]: Error fetching usage:', msg);
-        res.status(500).json({ message: 'Error fetching usage data', error: msg });
+        res.status(500).json({ message: 'Error fetching usage data' });
     }
 };
 
@@ -90,6 +91,6 @@ export const getLimits = async (_req: ExpressRequest, res: Response): Promise<vo
     } catch (error: unknown) {
         const msg = error instanceof Error ? error.message : 'Unknown error';
         console.error('[credits]: Error fetching limits:', msg);
-        res.status(500).json({ message: 'Error fetching credit limits', error: msg });
+        res.status(500).json({ message: 'Error fetching credit limits' });
     }
 };
