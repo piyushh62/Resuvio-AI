@@ -538,6 +538,7 @@ const ResumeBuilder = () => {
             <div className="grid grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2">
               <Field label="Full Name">
                 <Input
+                  aria-label="Full Name"
                   value={resume.personal.name}
                   onChange={(e) =>
                     updateResume((draft) => {
