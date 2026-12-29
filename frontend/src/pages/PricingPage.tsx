@@ -10,6 +10,12 @@ import { toast } from "sonner";
 import apiClient from "@/lib/api";
 import { motion } from "framer-motion";
 
+interface CheckoutResult {
+  razorpay_order_id: string;
+  razorpay_payment_id: string;
+  razorpay_signature: string;
+}
+
 interface PlanFeature {
   name: string;
   seeker: string | boolean;
@@ -77,7 +83,7 @@ const comparisonFeatures: PlanFeature[] = [
 const faqItems = [
   {
     question: "Can I switch plans anytime?",
-    answer: "Yes! You can upgrade or downgrade your plan at any time. Upgrades take effect immediately, and downgrades apply at the end of your current billing period.",
+    answer: "A confirmed purchase replaces your current plan immediately and starts a new month of access. Unused days do not carry over.",
   },
   {
     question: "What payment methods do you accept?",
@@ -92,12 +98,12 @@ const faqItems = [
     answer: "You'll see a prompt to upgrade your plan. Your existing resumes and data remain accessible — only new actions (analyses, generations) are limited until the next billing cycle.",
   },
   {
-    question: "Can I cancel anytime?",
-    answer: "Absolutely. Cancel anytime from your dashboard. Your paid features remain active until the end of the current billing period. See our Refund Policy for refund eligibility.",
+    question: "Will my plan renew automatically?",
+    answer: "No. Paid access expires after one month unless you purchase another plan. See our Refund Policy for refund eligibility.",
   },
   {
     question: "Do unused credits roll over?",
-    answer: "No, credits reset at the start of each billing cycle. This keeps our pricing simple and affordable.",
+    answer: "No, usage resets on the first day of each month at 00:00 UTC. This keeps our pricing simple and affordable.",
   },
 ];
 
@@ -105,6 +111,25 @@ export default function PricingPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [showSignInModal, setShowSignInModal] = useState(false);
+
+  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<CheckoutResult | null>(null);
+
+  const verify = async (payment: CheckoutResult) => {
+    setBusy(true);
+    setPending(payment);
+    try {
+      const { data } = await apiClient.post("/api/payments/verify", payment, { timeout: 15000 });
+      if (data?.plan !== "hustler" && data?.plan !== "closer") throw new Error("Unconfirmed payment");
+      setPending(null);
+      toast.success("Payment confirmed. Your plan is active.");
+      navigate("/dashboard");
+    } catch {
+      toast.error("Payment not confirmed yet. Check the payment again before starting another order.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handlePlanSelect = async (planId: string) => {
     if (!user) {
@@ -116,6 +141,8 @@ export default function PricingPage() {
       return;
     }
 
+    if (busy || pending) return;
+    setBusy(true);
     try {
       // Create order on backend
       const res = await apiClient.post("/api/payments/create-order", { plan: planId });
@@ -124,6 +151,7 @@ export default function PricingPage() {
         Razorpay?: new (options: Record<string, unknown>) => { open(): void };
       };
       if (!Razorpay || !keyId || !orderId) {
+        setBusy(false);
         toast.error("Checkout is unavailable. Please reload and try again.");
         return;
       }
@@ -134,23 +162,7 @@ export default function PricingPage() {
         name: "Resuvio-AI",
         description: `Upgrade to ${planId.charAt(0).toUpperCase() + planId.slice(1)} Plan`,
         order_id: orderId,
-        handler: async (response: {
-          razorpay_order_id: string;
-          razorpay_payment_id: string;
-          razorpay_signature: string;
-        }) => {
-          try {
-            await apiClient.post("/api/payments/verify", {
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            });
-            toast.success("Payment successful! Your plan has been upgraded.");
-            navigate("/dashboard");
-          } catch {
-            toast.error("Payment verification failed. Please contact support.");
-          }
-        },
+        handler: (response: CheckoutResult) => verify(response),
         prefill: {
           name: user.displayName || "",
           email: user.email || "",
@@ -160,6 +172,7 @@ export default function PricingPage() {
         },
         modal: {
           ondismiss: () => {
+            setBusy(false);
             toast.info("Payment cancelled. You can upgrade anytime.");
           },
         },
@@ -167,6 +180,7 @@ export default function PricingPage() {
 
       rzp.open();
     } catch {
+      setBusy(false);
       toast.error("Failed to initiate payment. Please try again.");
     }
   };
@@ -192,13 +206,21 @@ export default function PricingPage() {
             Invest in your <span className="gradient-text">career</span>
           </h1>
           <p className="text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto mb-2 leading-relaxed">
-            Start free, upgrade when you're ready. No hidden fees, cancel anytime.
+            Start free, upgrade when you're ready. Each purchase gives you one month of access.
           </p>
           <p className="text-sm text-muted-foreground/60">
-            All prices in INR (Indian Rupees). Billed monthly.
+            All prices in INR (Indian Rupees). No automatic renewal.
           </p>
         </motion.div>
       </section>
+
+      {pending && (
+        <section aria-live="polite" className="mx-auto max-w-xl text-center px-4 space-y-3">
+          <p>{busy ? "Checking your payment…" : "Do not pay again. Retry verification or give support this payment ID."}</p>
+          <code>{pending.razorpay_payment_id}</code>
+          <div><Button disabled={busy} onClick={() => verify(pending)}>Check payment again</Button></div>
+        </section>
+      )}
 
       {/* Pricing Cards */}
       <section className="py-8 sm:py-12 md:py-16">
@@ -238,6 +260,7 @@ export default function PricingPage() {
                     <Button
                       variant={plan.popular ? "default" : "outline"}
                       className={`w-full rounded-full h-12 text-sm font-semibold ${plan.popular ? "bg-gradient-to-r from-violet-600 to-blue-600 hover:shadow-lg hover:shadow-primary/25 text-white" : "border-border/60 hover:bg-primary/5 hover:text-primary"}`}
+                      disabled={busy || pending !== null}
                       onClick={() => handlePlanSelect(plan.id)}
                     >
                       {plan.priceValue === 0 ? "Get Started Free" : `Upgrade to ${plan.name}`}

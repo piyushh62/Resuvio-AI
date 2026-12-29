@@ -114,7 +114,8 @@ export const verifyPayment = async (req: CustomRequest, res: Response): Promise<
     try {
         // Verify signature
         const secret = process.env.RAZORPAY_KEY_SECRET || '';
-        if (!secret) {
+        const keyId = process.env.RAZORPAY_KEY_ID;
+        if (!secret || !keyId) {
             res.status(503).json({ message: 'Payments are not configured' });
             return;
         }
@@ -130,6 +131,39 @@ export const verifyPayment = async (req: CustomRequest, res: Response): Promise<
         }
 
         const ref = db.collection('payments').doc(razorpay_order_id);
+        // Keep network calls outside Firestore's retryable transaction.
+        const existing = (await ref.get()).data();
+        if (!existing || existing.userId !== userId) {
+            res.status(existing ? 403 : 404).json({ message: 'Order unavailable' });
+            return;
+        }
+        if (existing.status === 'verified' && existing.paymentId === razorpay_payment_id) {
+            res.status(200).json({ message: 'Payment already verified', plan: existing.plan });
+            return;
+        }
+
+        const Razorpay = (await import('razorpay')).default;
+        const client = new Razorpay({ key_id: keyId, key_secret: secret });
+        const payment = await client.payments.fetch(razorpay_payment_id).catch(() => null);
+        if (!payment) {
+            res.status(503).json({ message: 'Payment provider unavailable', code: 'VERIFY_RETRY' });
+            return;
+        }
+        if (payment.id !== razorpay_payment_id || payment.order_id !== razorpay_order_id ||
+            payment.currency !== 'INR' || Number(payment.amount) !== Number(existing.amount) ||
+            Number(payment.amount_refunded ?? 0) !== 0) {
+            res.status(409).json({ message: 'Payment details do not match the order' });
+            return;
+        }
+        if (payment.status === 'authorized' || payment.status === 'created') {
+            res.status(409).json({ message: 'Waiting for payment capture', code: 'VERIFY_RETRY' });
+            return;
+        }
+        if (payment.status !== 'captured' || !payment.captured) {
+            res.status(409).json({ message: 'Payment has not been captured' });
+            return;
+        }
+
         const result = await db.runTransaction(async tx => {
             const order = (await tx.get(ref)).data();
             if (!order) return { status: 404, message: 'Order not found' };
@@ -139,7 +173,8 @@ export const verifyPayment = async (req: CustomRequest, res: Response): Promise<
                 return { status: 200, message: 'Payment already verified', plan };
             }
             if (order.status !== 'created' || (plan !== 'hustler' && plan !== 'closer') ||
-                order.currency !== 'INR' || Number(order.amount) !== PLAN_PRICES[plan]) {
+                order.currency !== payment.currency || Number(order.amount) !== Number(payment.amount) ||
+                Number(order.amount) !== PLAN_PRICES[plan]) {
                 return { status: 409, message: 'Invalid order state' };
             }
 

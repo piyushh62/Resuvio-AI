@@ -109,3 +109,42 @@ test('sign in, start a resume and download a PDF with the entered name', async (
   const text = execFileSync('pdftotext', [path, '-'], { encoding: 'utf8' });
   expect(text.replace(/\s/g, '')).toMatch(/AshaPatel/i);
 });
+
+test('delayed capture retries the same checkout without creating a second order', async ({ page }) => {
+  let orders = 0;
+  let checks = 0;
+  await page.addInitScript(() => {
+    window.Razorpay = class {
+      constructor(options) { this.options = options; }
+      open() {
+        this.options.handler({
+          razorpay_order_id: this.options.order_id,
+          razorpay_payment_id: 'pay_fake',
+          razorpay_signature: 'fixture',
+        });
+      }
+    };
+  });
+  await page.route('**/api/payments/create-order', route => {
+    orders++;
+    return route.fulfill({ json: { keyId: 'rzp_test_fixture', orderId: 'order_fake', amount: 7900, currency: 'INR' } });
+  });
+  await page.route('**/api/payments/verify', route => {
+    expect(route.request().postDataJSON().razorpay_order_id).toBe('order_fake');
+    checks++;
+    return checks === 1
+      ? route.fulfill({ status: 409, json: { code: 'VERIFY_RETRY' } })
+      : route.fulfill({ json: { plan: 'hustler' } });
+  });
+  await login(page, password);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/pricing');
+  await expect(page.getByRole('button', { name: 'Upgrade to Hustler' })).toBeVisible();
+  await page.getByRole('button', { name: 'Upgrade to Hustler' }).click();
+  await expect(page.getByText('pay_fake')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Upgrade to Closer' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Check payment again' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  expect(orders).toBe(1);
+  expect(checks).toBe(2);
+});
