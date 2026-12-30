@@ -384,10 +384,16 @@ const ResumeBuilder = () => {
         }
       }
 
-      // Inline stylesheets to ensure backend Puppeteer renders correctly
-      // We grab all style tags from document head
-      const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
-        .map(el => el.outerHTML)
+      // The server cannot fetch our stylesheet files, so send the CSS rules themselves.
+      // Cross-origin sheets (Google Fonts) cannot be read and stay as links.
+      const styles = Array.from(document.styleSheets)
+        .map(sheet => {
+          try {
+            return `<style>${Array.from(sheet.cssRules, rule => rule.cssText).join('\n')}</style>`;
+          } catch {
+            return sheet.href ? `<link rel="stylesheet" href="${sheet.href}">` : '';
+          }
+        })
         .join('\n');
 
       html = `
