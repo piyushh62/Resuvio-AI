@@ -14,6 +14,13 @@ export interface CustomRequest extends Request {
     user?: admin.auth.DecodedIdToken;
 }
 
+export function isAllowedResource(url: string): boolean {
+    return url === 'about:blank'
+        || url.startsWith('data:')
+        || url.startsWith('https://fonts.googleapis.com/')
+        || url.startsWith('https://fonts.gstatic.com/');
+}
+
 export const exportResume = async (req: CustomRequest, res: Response): Promise<void> => {
     try {
         if (!req.user) {
@@ -43,21 +50,25 @@ export const exportResume = async (req: CustomRequest, res: Response): Promise<v
                 headless: true,
                 args: ['--no-sandbox', '--disable-setuid-sandbox']
             });
-            const page = await browser.newPage();
-            
-            // The frontend HTML usually references external stylesheets (like Tailwind).
-            // Puppeteer needs to render them. Since we might send raw HTML with inline styles,
-            // we use setContent. We also wait until network is idle to load fonts/images if any.
-            await page.setContent(html, { waitUntil: 'domcontentloaded' });
-            
-            // Generate PDF
-            const pdfBuffer = await page.pdf({
-                format: 'A4',
-                printBackground: true,
-                margin: { top: '0', right: '0', bottom: '0', left: '0' }
-            });
-
-            await browser.close();
+            // The HTML comes from the client: no scripts, and no requests
+            // to anything except inline data and Google Fonts.
+            let pdfBuffer: Uint8Array;
+            try {
+                const page = await browser.newPage();
+                await page.setJavaScriptEnabled(false);
+                await page.setRequestInterception(true);
+                page.on('request', request => {
+                    void (isAllowedResource(request.url()) ? request.continue() : request.abort());
+                });
+                await page.setContent(html, { waitUntil: 'load', timeout: 15_000 });
+                pdfBuffer = await page.pdf({
+                    format: 'A4',
+                    printBackground: true,
+                    margin: { top: '0', right: '0', bottom: '0', left: '0' }
+                });
+            } finally {
+                await browser.close();
+            }
 
             res.setHeader('Content-Type', 'application/pdf');
             res.setHeader('Content-Disposition', `attachment; filename="${fileName}.pdf"`);
