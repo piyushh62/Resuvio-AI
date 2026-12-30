@@ -38,7 +38,7 @@ Key files:
 - `frontend/src/components/ProtectedRoute.tsx` gates `/dashboard/*`.
 - `frontend/src/lib/api.ts` is the shared Axios client.
 - `frontend/src/lib/firebase.ts` initializes Firebase client Auth only.
-- `frontend/src/context/AuthContext.tsx` tracks Firebase auth and stores ID tokens in `localStorage` as `firebaseIdToken`.
+- `frontend/src/context/AuthProvider.tsx` tracks Firebase auth and stores ID tokens in `localStorage` as `firebaseIdToken`.
 - `frontend/src/pages/*` contain feature pages.
 - `frontend/src/components/ui/*` are generated shadcn/ui components; avoid manually editing generated UI primitives unless intentionally updating shadcn conventions.
 - `frontend/vite.config.ts` includes the `lovable-tagger` plugin in development mode (used for component tagging; can be safely ignored).

@@ -20,7 +20,7 @@ interface ResumeAnalysisResult {
 import pdfParse from 'pdf-parse';
 import mammoth from 'mammoth';
 import { Resume } from '../models/resume.model';
-import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
 // Import initialized db from config
 import { db } from '../config/firebase.config';
 import admin from 'firebase-admin'; // Still needed for admin.firestore.FieldValue
@@ -159,25 +159,7 @@ export const analyzeResume = async (req: CustomRequest, res: Response): Promise<
           JSON Response:
         `;
 
-        // --- Call Gemini API --- (Consider adding safety settings)
-        const generationConfig = {
-            temperature: 0.2, // Lower temperature for more deterministic/factual response
-            topK: 1,
-            topP: 1,
-            maxOutputTokens: 2048,
-        };
-        const safetySettings = [
-            { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-            { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_MEDIUM_AND_ABOVE },
-        ];
-
-        const result = await model.generateContent(
-            prompt
-            // Consider passing generationConfig and safetySettings if needed
-            // { generationConfig, safetySettings }
-        );
+        const result = await model.generateContent(prompt);
         const response = await result.response;
         const aiTextResponse = response.text();
 

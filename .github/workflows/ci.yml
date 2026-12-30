@@ -35,7 +35,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --no-audit
+
+      - name: Check for high and critical dependency advisories
+        run: npm audit --audit-level=high
 
       - name: Run ESLint
         run: npm run lint
@@ -69,7 +72,10 @@ jobs:
           cache-dependency-path: backend/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --no-audit
+
+      - name: Check for high and critical dependency advisories
+        run: npm audit --audit-level=high
 
       - name: Run ESLint
         run: npm run lint
@@ -86,11 +92,20 @@ jobs:
       - name: Build backend (verify no errors)
         run: npm run build
 
+      - name: Verify Firebase Functions dependencies, lint and build
+        working-directory: ./backend/functions
+        run: |
+          npm ci --no-audit
+          npm audit --audit-level=high
+          npm run lint
+          npm run build
+
       - name: Install browser test dependencies
         working-directory: ./frontend/e2e
         run: |
           npm --prefix .. ci
-          npm ci
+          npm ci --no-audit
+          npm audit --audit-level=high
           npx playwright install --with-deps chromium
           sudo apt-get install -y poppler-utils
 
