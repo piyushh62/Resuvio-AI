@@ -61,7 +61,7 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
                 console.log(`[match]: Successfully extracted text from ${req.file.originalname} for user ${userId}`);
             } catch (extractionError: unknown) {
                 if (extractionError instanceof Error) {
-                    console.error(`[match]: Error extracting text from file ${req.file.originalname} for user ${userId}:`, extractionError.message);
+                    console.error('[match]: Error extracting text.');
                     res.status(500).json({ message: 'Error processing uploaded resume file.', error: extractionError.message });
                 }
                 return;

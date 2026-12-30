@@ -1,3 +1,4 @@
+import { processingLimit } from '../middleware/rateLimit';
 import { checkCredits } from '../middleware/credit.middleware';
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.middleware';
@@ -10,6 +11,7 @@ const router = Router();
 // POST /api/match/resume-job - Compare a resume (file or text) to a job description
 router.post(
     '/resume-job',
+    processingLimit,
     authenticateToken, // Ensure user is authenticated
     upload.single('resumeFile'), // Handle single file upload named 'resumeFile'
     checkCredits('jobMatch'),

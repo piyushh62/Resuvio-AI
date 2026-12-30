@@ -142,7 +142,7 @@ export const generateCoverLetterController = async (req: CustomRequest, res: Res
 
     } catch (error: unknown) {
         if (error instanceof Error) {
-            console.error(`[CoverLetterGen] Error for user ${req.user?.uid}, resume ${req.body.selectedResume}:`, error.message);
+            console.error('[CoverLetterGen] Failed to generate cover letter.');
             let errorMessage = 'Failed to generate cover letter due to an internal error.';
             if (error.message.includes('GOOGLE_API_KEY_INVALID') || error.message.includes('API key not valid')) {
                 errorMessage = 'Internal Server Error: Invalid Gemini API Key configured.';
@@ -223,8 +223,8 @@ export const deleteCoverLetter = async (req: CustomRequest, res: Response): Prom
 
         await coverLetterRef.delete();
         res.status(200).json({ message: 'Cover letter deleted successfully' });
-    } catch (error) {
-        console.error(`[CoverLetterGen] Error deleting cover letter ${id} for user ${userId}:`, error);
+    } catch {
+        console.error('[CoverLetterGen] Error deleting cover letter.');
         res.status(500).json({ message: 'Failed to delete cover letter' });
     }
 };
