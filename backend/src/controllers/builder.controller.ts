@@ -96,7 +96,7 @@ export const generateResume = async (req: CustomRequest, res: Response): Promise
             if (error.message.includes('GOOGLE_API_KEY_INVALID')) {
                 res.status(500).json({ message: 'Internal Server Error: Invalid Gemini API Key configured.' });
             } else {
-                res.status(500).json({ message: 'Internal server error during resume generation', error: error.message });
+                res.status(500).json({ message: 'Internal server error during resume generation' });
             }
         }
     }
@@ -215,7 +215,7 @@ export const downloadGeneratedResume = async (req: CustomRequest, res: Response)
                 if (error.message.includes('GOOGLE_API_KEY_INVALID')) {
                     res.status(500).json({ message: 'Internal Server Error: Invalid Gemini API Key configured.' });
                 } else {
-                    res.status(500).json({ message: 'Internal server error during PDF download', error: error.message });
+                    res.status(500).json({ message: 'Internal server error during PDF download' });
                 }
             }
         }
@@ -267,7 +267,7 @@ export const getGeneratedResumes = async (req: CustomRequest, res: Response): Pr
             if (err.code === 'permission-denied' || err.status === 'PERMISSION_DENIED') {
                 res.status(500).json({ message: 'Internal Server Error: Firebase permission issue.' });
             } else {
-                res.status(500).json({ message: 'Internal server error fetching generated resumes', error: error.message });
+                res.status(500).json({ message: 'Internal server error fetching generated resumes' });
             }
         }
     }
@@ -328,7 +328,7 @@ export const saveWorkspaceResume = async (req: CustomRequest, res: Response): Pr
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[workspaceSave]: Error saving resume workspace:', error.message);
-            res.status(500).json({ message: 'Internal server error saving resume workspace', error: error.message });
+            res.status(500).json({ message: 'Internal server error saving resume workspace' });
         }
     }
 };
@@ -370,7 +370,7 @@ export const getWorkspaceResume = async (req: CustomRequest, res: Response): Pro
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[workspaceGet]: Error fetching resume workspace:', error.message);
-            res.status(500).json({ message: 'Internal server error fetching resume workspace', error: error.message });
+            res.status(500).json({ message: 'Internal server error fetching resume workspace' });
         }
     }
 };
@@ -415,7 +415,7 @@ export const getWorkspaceResumes = async (req: CustomRequest, res: Response): Pr
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[workspaceList]: Error fetching resume workspaces:', error.message);
-            res.status(500).json({ message: 'Internal server error fetching resume workspaces', error: error.message });
+            res.status(500).json({ message: 'Internal server error fetching resume workspaces' });
         }
     }
 };
@@ -454,7 +454,7 @@ export const deleteWorkspaceResume = async (req: CustomRequest, res: Response): 
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[workspaceDelete]: Error deleting resume workspace:', error.message);
-            res.status(500).json({ message: 'Internal server error deleting resume workspace', error: error.message });
+            res.status(500).json({ message: 'Internal server error deleting resume workspace' });
         }
     }
 };
@@ -506,7 +506,7 @@ export const duplicateWorkspaceResume = async (req: CustomRequest, res: Response
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[workspaceDuplicate]: Error duplicating resume workspace:', error.message);
-            res.status(500).json({ message: 'Internal server error duplicating resume workspace', error: error.message });
+            res.status(500).json({ message: 'Internal server error duplicating resume workspace' });
         }
     }
 };
@@ -542,7 +542,7 @@ ${safeContext || '(none)'}
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[aiAssist]: Error generating resume suggestion:', error.message);
-            res.status(500).json({ message: 'Internal server error generating AI suggestion', error: error.message });
+            res.status(500).json({ message: 'Internal server error generating AI suggestion' });
         }
     }
 };
@@ -644,7 +644,7 @@ ${parsedText.slice(0, 18000)}
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[workspaceParseUpload]: Error parsing uploaded resume:', error.message);
-            res.status(500).json({ message: 'Internal server error parsing uploaded resume', error: error.message });
+            res.status(500).json({ message: 'Internal server error parsing uploaded resume' });
         }
     }
 };
@@ -731,7 +731,7 @@ ${String(parsedText).slice(0, 18000)}
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[workspaceParseText]: Error parsing resume text:', error.message);
-            res.status(500).json({ message: 'Internal server error parsing resume text', error: error.message });
+            res.status(500).json({ message: 'Internal server error parsing resume text' });
         }
     }
 };
@@ -849,7 +849,7 @@ ${parsedText.slice(0, 18000)}
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[uploadAndCreateWorkspace]: Error creating workspace from upload:', error.message);
-            res.status(500).json({ message: 'Internal server error creating workspace', error: error.message });
+            res.status(500).json({ message: 'Internal server error creating workspace' });
         }
     }
 };
@@ -926,7 +926,7 @@ export const analyzeWorkspaceResume = async (req: CustomRequest, res: Response):
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[analyzeWorkspace]: Error analyzing workspace.');
-            res.status(500).json({ message: 'Internal server error analyzing workspace', error: error.message });
+            res.status(500).json({ message: 'Internal server error analyzing workspace' });
         }
     }
 };

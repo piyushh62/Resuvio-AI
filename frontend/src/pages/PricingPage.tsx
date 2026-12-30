@@ -78,7 +78,6 @@ const comparisonFeatures: PlanFeature[] = [
   { name: "Undo/Redo", seeker: false, hustler: true, closer: true },
   { name: "Priority Support", seeker: false, hustler: false, closer: true },
   { name: "Early Access to Features", seeker: false, hustler: false, closer: true },
-  { name: "Referral Rewards", seeker: "Give 1, Get 1", hustler: "Give 2, Get 2", closer: "Give 3, Get 3" },
 ];
 
 const faqItems = [

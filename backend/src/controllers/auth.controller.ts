@@ -52,7 +52,7 @@ export const signup = async (req: CustomRequest, res: Response): Promise<void> =
             if (err.code === 'auth/email-already-exists') {
                 res.status(409).json({ message: 'Email already in use.' }); // 409 Conflict
             } else {
-                res.status(500).json({ message: 'Internal server error during signup', error: err.message });
+                res.status(500).json({ message: 'Internal server error during signup' });
             }
         }
     }

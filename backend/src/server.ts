@@ -25,6 +25,10 @@ dotenv.config(); // Load environment variables from .env file
 const app: Express = express();
 const port = process.env.PORT || 3001; // Default to 3001 if PORT not in .env
 
+// Behind a proxy, set TRUST_PROXY to the number of proxy hops so rate limits are per client.
+const proxyHops = Number(process.env.TRUST_PROXY);
+if (proxyHops > 0) app.set('trust proxy', proxyHops);
+
 // Middleware
 app.use(cors({
     origin: allowedOrigins(process.env.FRONTEND_URL, process.env.ADDITIONAL_FRONTEND_ORIGINS),
