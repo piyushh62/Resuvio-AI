@@ -35,12 +35,10 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
         }
 
         let currentResumeText = '';
-        let resumeSourceDescription = 'Unknown';
 
         // --- Get Resume Text --- 
         if (req.file) {
-            console.log(`[match]: Processing uploaded resume file for user ${userId}: ${req.file.originalname}`);
-            resumeSourceDescription = `Uploaded file: ${req.file.originalname}`;
+            console.log('Processing upload.');
             try {
                 if (req.file.mimetype === "application/pdf") {
                     const data = await pdfParse(req.file.buffer);
@@ -54,11 +52,11 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
                     return;
                 }
                 if (!currentResumeText || !currentResumeText.trim()) {
-                    console.error(`[match]: Failed to extract text from uploaded file ${req.file.originalname} for user ${userId}. Mimetype: ${req.file.mimetype}`);
+                    console.error('Failed to extract resume text.');
                     res.status(400).json({ message: 'Could not extract text from the uploaded resume file. It might be empty or corrupted.' });
                     return;
                 }
-                console.log(`[match]: Successfully extracted text from ${req.file.originalname} for user ${userId}`);
+                console.log('Resume text extracted.');
             } catch (extractionError: unknown) {
                 if (extractionError instanceof Error) {
                     console.error('[match]: Error extracting text.');
@@ -68,7 +66,6 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
             }
         } else if (resumeId) { // Fallback if frontend or API caller still uses resumeId
             console.log(`[match]: Fetching resume by ID ${resumeId} for user ${userId} (fallback)`);
-            resumeSourceDescription = `ID: ${resumeId}`;
             const resumeRef = db.collection('resumes').doc(resumeId);
             const resumeDoc = await resumeRef.get();
 
@@ -89,7 +86,6 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
             console.log(`[match]: Fetched resume text for ${resumeId} (fallback)`);
         } else if (fallbackResumeText) { // Fallback for direct text submission
             console.log(`[match]: Using provided resume text for user ${userId} (fallback)`);
-            resumeSourceDescription = 'Direct Text (fallback)';
             currentResumeText = fallbackResumeText;
         } else {
             // No resume source provided
@@ -102,7 +98,6 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
             return;
         }
 
-        console.log(`[match]: Starting comparison for user ${userId}. Resume source: ${resumeSourceDescription}`);
 
         // --- Prepare Prompt for Gemini --- 
         const prompt = `

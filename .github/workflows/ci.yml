@@ -35,6 +35,12 @@ jobs:
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
+      - name: Check tracked deployment files and monitoring tests
+        working-directory: .
+        run: |
+          node --test scripts/production.test.mjs
+          git ls-files -z | node scripts/check-tracked.mjs
+
       - name: Install dependencies
         run: npm ci --no-audit
 

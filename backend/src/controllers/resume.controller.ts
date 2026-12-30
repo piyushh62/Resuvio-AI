@@ -54,7 +54,7 @@ export const uploadResume = async (req: CustomRequest, res: Response): Promise<v
         const file = req.file;
         let parsedText = '';
 
-        console.log(`[upload]: Processing file: ${file.originalname}, Type: ${file.mimetype}, Size: ${file.size} bytes`);
+        console.log('Processing upload.');
 
         // Parse based on mimetype
         if (file.mimetype === 'application/pdf') {
@@ -175,20 +175,16 @@ export const analyzeResume = async (req: CustomRequest, res: Response): Promise<
                 analysisResult = JSON.parse(jsonMatch[0]);
                 console.log(`[analyze]: Successfully parsed JSON from Gemini response for resume ${resumeId}.`);
             } else {
-                console.error(`[analyze]: Failed to find valid JSON in Gemini response for resume ${resumeId}. Response: ${aiTextResponse}`);
                 throw new Error('Failed to parse AI analysis response as JSON.');
             }
 
             // TODO: Add validation for the structure of analysisResult (ensure required keys exist)
 
-        } catch (parseError: unknown) {
-            if (parseError instanceof Error) {
-                console.error('[analyze]: Error parsing Gemini response.');
-                // Log the raw response for debugging
-                console.error(`[analyze]: Raw AI response: ${aiTextResponse}`);
-                res.status(500).json({ message: 'Failed to parse AI analysis response', error: parseError.message });
-                return;
-            }
+        } catch {
+            // Parser errors can include excerpts of private resume content.
+            console.error('[analyze]: Error parsing Gemini response.');
+            res.status(500).json({ message: 'Failed to parse AI analysis response' });
+            return;
         }
 
         // --- Update Firestore --- 
