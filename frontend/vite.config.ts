@@ -5,6 +5,15 @@ import { componentTagger } from "lovable-tagger";
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [{ name: "firebase", test: /node_modules\/(?:@firebase|firebase)\// }],
+        },
+      },
+    },
+  },
   server: {
     host: "::",
     port: 8080,

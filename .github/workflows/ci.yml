@@ -2,6 +2,7 @@ name: CI - Lint, Test, Build
 
 on:
   push:
+    tags: ["v*.*.*"]
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
@@ -51,6 +52,9 @@ jobs:
 
       - name: Build frontend (verify no errors)
         run: npm run build
+
+      - name: Check initial JavaScript budget
+        run: node scripts/check-bundle.mjs
 
   backend:
     env:
@@ -112,3 +116,36 @@ jobs:
       - name: Verify login and resume PDF download
         working-directory: ./frontend/e2e
         run: npm test
+
+  release:
+    name: Publish tagged release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && !github.event.deleted
+    needs: [frontend, backend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify stable version and main branch ancestry
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Expected a stable vMAJOR.MINOR.PATCH tag"
+            exit 1
+          fi
+          git merge-base --is-ancestor HEAD origin/main
+
+      - name: Publish once with generated release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists"
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$GITHUB_REF_NAME" --generate-notes

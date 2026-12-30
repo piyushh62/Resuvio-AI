@@ -6,8 +6,10 @@ import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import ProtectedRoute from "./ProtectedRoute";
 import Home from "../pages/Home";
-import { DashboardLayout } from "./dashboard/DashboardLayout";
 
+const DashboardLayout = lazy(() =>
+  import("./dashboard/DashboardLayout").then(({ DashboardLayout }) => ({ default: DashboardLayout }))
+);
 
 const AnalyzeResume = lazy(() => import("../pages/AnalyzeResume"));
 const ResumeBuilder = lazy(() => import("../pages/ResumeBuilder"));

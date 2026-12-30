@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Stable version tags trigger GitHub Releases after CI and a main branch ancestry check.
+- CI checks the initial JavaScript budget. Dashboard code and payment checkout load on demand.
+- Weekly Dependabot checks cover all four npm packages and GitHub Actions.
 - GitHub repository structure with issue templates, PR template, and workflows
 - Comprehensive CONTRIBUTING.md guidelines
 - Security policy and code of conduct
