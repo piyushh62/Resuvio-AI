@@ -18,19 +18,14 @@ export const authenticateToken = async (req: CustomRequest, res: Response, next:
     try {
         const decodedToken = await admin.auth().verifyIdToken(token);
         req.user = decodedToken; // Attach decoded user info to the request object
-        console.log(`[auth]: User authenticated: ${decodedToken.uid}`);
-        next(); // Proceed to the next middleware or route handler
     } catch (error: unknown) {
-        if (error instanceof Error) {
-            console.error("[auth]: Token verification failed:", error.message);
-            const err = error as { code?: string; message: string };
-            if (err.code === 'auth/id-token-expired') {
-                res.status(401).json({ message: 'Unauthorized: Token expired' });
-            } else {
-                res.status(401).json({ message: 'Unauthorized: Token verification failed', error: err.message });
-            }
-        }
+        const expired = error instanceof Error && 'code' in error && error.code === 'auth/id-token-expired';
+        res.status(401).json({
+            message: expired ? 'Unauthorized: Token expired' : 'Unauthorized: Token verification failed',
+        });
+        return;
     }
+    next();
 }; 
 
 // Export authenticateToken as requireAuth for consistency across the codebase
