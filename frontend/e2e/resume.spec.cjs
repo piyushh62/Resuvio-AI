@@ -110,11 +110,25 @@ test('sign in, start a resume and download a PDF with the entered name', async (
   expect(text.replace(/\s/g, '')).toMatch(/AshaPatel/i);
 });
 
+test('public keyword comparison loads neither the dashboard nor checkout', async ({ page }) => {
+  const scripts = [];
+  page.on('request', req => {
+    if (req.resourceType() === 'script') scripts.push(req.url());
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try an example' }).click();
+  await expect(page.getByText('Found (2)', { exact: true })).toBeVisible();
+  expect(scripts.some(url => /DashboardLayout-|checkout\.razorpay\.com/.test(url))).toBe(false);
+});
+
 test('delayed capture retries the same checkout without creating a second order', async ({ page }) => {
   let orders = 0;
   let checks = 0;
-  await page.addInitScript(() => {
-    window.Razorpay = class {
+  let downloads = 0;
+  await page.route('https://checkout.razorpay.com/v1/checkout.js', route => {
+    downloads++;
+    if (downloads === 1) return route.abort();
+    return route.fulfill({ contentType: 'text/javascript', body: `window.Razorpay = class {
       constructor(options) { this.options = options; }
       open() {
         this.options.handler({
@@ -123,7 +137,7 @@ test('delayed capture retries the same checkout without creating a second order'
           razorpay_signature: 'fixture',
         });
       }
-    };
+    };` });
   });
   await page.route('**/api/payments/create-order', route => {
     orders++;
@@ -140,11 +154,16 @@ test('delayed capture retries the same checkout without creating a second order'
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto('/pricing');
   await expect(page.getByRole('button', { name: 'Upgrade to Hustler' })).toBeVisible();
+  expect(downloads).toBe(0);
+  await page.getByRole('button', { name: 'Upgrade to Hustler' }).click();
+  await expect(page.getByText('Checkout could not load. Check your connection and try again.').first()).toBeVisible();
+  expect(orders).toBe(0);
   await page.getByRole('button', { name: 'Upgrade to Hustler' }).click();
   await expect(page.getByText('pay_fake')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Upgrade to Closer' })).toBeDisabled();
   await page.getByRole('button', { name: 'Check payment again' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+  expect(downloads).toBe(2);
   expect(orders).toBe(1);
   expect(checks).toBe(2);
 });

@@ -371,6 +371,14 @@ export const analyzeResume = async (req: Request, res: Response) => {
 | Types/Interfaces | PascalCase | `ResumeData` |
 | Enums | PascalCase | `ResumeStatus` |
 
+## Dependency updates and releases
+
+Dependabot checks the app, Firebase Functions, browser tests and Actions each Monday at 09:00 Asia/Kolkata. Review npm major migrations separately. Dependency PRs use the regular CI checks.
+
+The frontend build checks the total gzip size of entry scripts and module preloads. Run `npm run build` and then `node scripts/check-bundle.mjs` in `frontend` to check the 200 KiB limit. Third-party checkout scripts are excluded and load only on demand.
+
+For a stable release, a maintainer pushes a new tag such as `v1.2.3` on a reviewed commit in `main`. The tag triggers the same frontend and backend checks as a PR. After both pass, CI verifies main ancestry and creates a GitHub Release with generated notes. Existing releases are left untouched. A branch push, a PR or a prerelease tag cannot publish a stable release. This workflow does not deploy Firebase or publish npm packages.
+
 ## Testing Guidelines
 
 ### Frontend Testing

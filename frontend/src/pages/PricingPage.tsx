@@ -7,6 +7,7 @@ import { useAuth } from "@/context/AuthContext";
 import { SignInPromptModal } from "@/components/SignInPromptModal";
 import { Check, X, Zap, Crown, Rocket, HelpCircle } from "lucide-react";
 import { toast } from "sonner";
+import { loadCheckout } from "@/lib/checkout";
 import apiClient from "@/lib/api";
 import { motion } from "framer-motion";
 
@@ -144,13 +145,15 @@ export default function PricingPage() {
     if (busy || pending) return;
     setBusy(true);
     try {
-      // Create order on backend
+      const Razorpay = await loadCheckout().catch(() => null);
+      if (!Razorpay) {
+        setBusy(false);
+        toast.error("Checkout could not load. Check your connection and try again.");
+        return;
+      }
       const res = await apiClient.post("/api/payments/create-order", { plan: planId });
       const { orderId, amount, currency, keyId } = res.data;
-      const { Razorpay } = window as Window & {
-        Razorpay?: new (options: Record<string, unknown>) => { open(): void };
-      };
-      if (!Razorpay || !keyId || !orderId) {
+      if (!keyId || !orderId) {
         setBusy(false);
         toast.error("Checkout is unavailable. Please reload and try again.");
         return;
