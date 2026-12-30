@@ -90,7 +90,7 @@ export const uploadResume = async (req: CustomRequest, res: Response): Promise<v
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error("[upload]: Resume upload/parsing error:", error.message);
-            res.status(500).json({ message: 'Internal server error during resume processing', error: error.message });
+            res.status(500).json({ message: 'Internal server error during resume processing' });
         }
     }
 };
@@ -256,7 +256,7 @@ export const getUploadedResumes = async (req: CustomRequest, res: Response): Pro
             if ((error as ApiError).code === 'permission-denied' || (error as ApiError).status === 'PERMISSION_DENIED') {
                 res.status(500).json({ message: 'Internal Server Error: Firebase permission issue.' });
             } else {
-                res.status(500).json({ message: 'Internal server error fetching uploaded resumes', error: error.message });
+                res.status(500).json({ message: 'Internal server error fetching uploaded resumes' });
             }
         }
     }
@@ -296,7 +296,7 @@ export const getResumeById = async (req: CustomRequest, res: Response): Promise<
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[getResumeById]: Error fetching resume.');
-            res.status(500).json({ message: 'Internal server error fetching resume', error: error.message });
+            res.status(500).json({ message: 'Internal server error fetching resume' });
         }
     }
 };
@@ -338,7 +338,7 @@ export const deleteResume = async (req: CustomRequest, res: Response): Promise<v
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[deleteResume]: Error deleting resume.');
-            res.status(500).json({ message: 'Internal server error deleting resume', error: error.message });
+            res.status(500).json({ message: 'Internal server error deleting resume' });
         }
     }
 };

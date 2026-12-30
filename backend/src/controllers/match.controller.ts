@@ -130,7 +130,7 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
         } catch (error: unknown) {
             if (error instanceof Error) {
                 console.error(`[match]: Error calling Gemini or parsing response for user ${userId}:`, error.message);
-                res.status(500).json({ message: 'Failed to analyze match or parse response', error: error.message });
+                res.status(500).json({ message: 'Failed to analyze match or parse response' });
                 return;
             }
         }
@@ -147,7 +147,7 @@ export const matchResumeToJob = async (req: CustomRequest, res: Response): Promi
             } else if (err.code === 'permission-denied' || (err.status && err.status === 'PERMISSION_DENIED')) {
                 res.status(500).json({ message: 'Internal Server Error: Firebase/Google API permission issue.' });
             } else {
-                res.status(500).json({ message: 'Internal server error during matching', error: err.message });
+                res.status(500).json({ message: 'Internal server error during matching' });
             }
         }
     }

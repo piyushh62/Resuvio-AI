@@ -27,7 +27,6 @@ const RefundPolicy = lazy(() => import("../pages/RefundPolicy"));
 const PricingPage = lazy(() => import("../pages/PricingPage"));
 const BlogPage = lazy(() => import("../pages/BlogPage"));
 const BlogArticle = lazy(() => import("../pages/BlogArticle"));
-const ReferralPage = lazy(() => import("../pages/ReferralPage"));
 const LoginPage = lazy(() => import("../pages/LoginPage"));
 const SignupPage = lazy(() => import("../pages/SignupPage"));
 
@@ -117,7 +116,6 @@ export const AnimatedRoutes = () => {
             <Route path="cover-letter" element={<PageTransition><CoverLetterGenerator /></PageTransition>} />
             <Route path="my-documents" element={<PageTransition><MyDocuments /></PageTransition>} />
             <Route path="help" element={<PageTransition><HelpAndTips /></PageTransition>} />
-            <Route path="referral" element={<PageTransition><ReferralPage /></PageTransition>} />
           </Route>
         </Route>
 

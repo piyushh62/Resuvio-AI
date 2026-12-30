@@ -10,7 +10,6 @@ import {
   FileEdit,
   ChevronRight,
   Briefcase,
-  Gift,
   FolderOpen,
   Mic
 } from "lucide-react";
@@ -75,13 +74,6 @@ export function DashboardSidebar() {
       path: "/dashboard/help",
       icon: HelpCircle,
       count: 0
-    },
-    {
-      title: "Refer & Earn",
-      path: "/dashboard/referral",
-      icon: Gift,
-      count: 0,
-      isNew: true
     },
   ];
 
