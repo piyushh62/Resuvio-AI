@@ -30,8 +30,8 @@ app.use(cors({
     origin: allowedOrigins(process.env.FRONTEND_URL, process.env.ADDITIONAL_FRONTEND_ORIGINS),
     credentials: true, // Optional: If you need to send cookies or authorization headers
 }));
-app.use(express.json({ limit: '50mb' })); // Parse JSON request bodies (increased limit for large HTML payloads)
-app.use(express.urlencoded({ limit: '50mb', extended: true })); // Parse URL-encoded request bodies
+app.use(express.json({ limit: '2mb' })); // Parse JSON request bodies (increased limit for large HTML payloads)
+app.use(express.urlencoded({ limit: '2mb', extended: true })); // Parse URL-encoded request bodies
 
 // API Routes
 app.use('/api/auth', authRoutes); // Use auth routes under /api/auth
