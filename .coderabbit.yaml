@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: assertive
+  high_level_summary: true
+  review_status: true
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    drafts: false
+    base_branches:
+      - "^develop$"
+  path_instructions:
+    - path: "backend/src/**/*.ts"
+      instructions: >-
+        Check Firebase ownership, authorization before expensive work, credit
+        settlement on failure, payment idempotency and privacy of resume data.
+        Flag untrusted input reaching PDF rendering or Firestore without validation.
+    - path: "frontend/src/**/*.{ts,tsx}"
+      instructions: >-
+        Check keyboard access, stale async updates, preservation of user edits,
+        and whether AI suggestions require explicit acceptance. Watch for
+        token exposure or personal data in logs.
+    - path: "frontend/e2e/**/*.cjs"
+      instructions: >-
+        Check that tests use synthetic data, avoid live payments and verify
+        user-visible outcomes, including the contents of exported documents.
+    - path: ".github/workflows/*.{yml,yaml}"
+      instructions: >-
+        Check least-privilege permissions, untrusted event inputs, secret
+        handling and isolation of production jobs from pull request code.
