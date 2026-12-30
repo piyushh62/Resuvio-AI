@@ -47,9 +47,9 @@ export function Footer() {
 
           {/* Product Links */}
           <div>
-            <h3 className="text-xs uppercase text-muted-foreground font-semibold tracking-wider mb-4">
+            <h2 className="text-xs uppercase text-muted-foreground font-semibold tracking-wider mb-4">
               Product
-            </h3>
+            </h2>
             <ul className="space-y-3">
               {[
                 { to: '/analyze', label: 'Resume Analysis' },
@@ -77,9 +77,9 @@ export function Footer() {
 
           {/* Company Links */}
           <div>
-            <h3 className="text-xs uppercase text-muted-foreground font-semibold tracking-wider mb-4">
+            <h2 className="text-xs uppercase text-muted-foreground font-semibold tracking-wider mb-4">
               Company
-            </h3>
+            </h2>
             <ul className="space-y-3">
               <li>
                 <Link
@@ -104,9 +104,9 @@ export function Footer() {
 
           {/* Legal */}
           <div>
-            <h3 className="text-xs uppercase text-muted-foreground font-semibold tracking-wider mb-4">
+            <h2 className="text-xs uppercase text-muted-foreground font-semibold tracking-wider mb-4">
               Legal
-            </h3>
+            </h2>
             <ul className="space-y-3">
               {[
                 { to: '/privacy', label: 'Privacy Policy' },

@@ -167,3 +167,19 @@ test('delayed capture retries the same checkout without creating a second order'
   expect(orders).toBe(1);
   expect(checks).toBe(2);
 });
+
+test('mobile navigation and billing controls support the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const menu = page.getByRole('button', { name: 'Navigation menu' });
+  await menu.press('Enter');
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'Close menu' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  const billing = page.getByRole('switch', { name: 'Yearly billing' });
+  await expect(billing).not.toBeChecked();
+  await billing.press('Space');
+  await expect(billing).toBeChecked();
+});
