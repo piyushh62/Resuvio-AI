@@ -183,3 +183,29 @@ test('mobile navigation and billing controls support the keyboard', async ({ pag
   await billing.press('Space');
   await expect(billing).toBeChecked();
 });
+
+test('review AI numbers before changing a resume', async ({ page }) => {
+  await page.route('**/api/builder/assist', route => route.fulfill({ json: { suggestion: 'Reduced latency by 35%.' } }));
+  await login(page, password);
+  await page.getByRole('link', { name: /Build New Resume/ }).click();
+  await page.getByRole('dialog').getByRole('button').first().click();
+  await page.getByText('Start from scratch').click();
+  await page.getByText('Summary', { exact: true }).first().click();
+  const summary = page.getByRole('textbox', { name: 'Professional Summary' });
+  await summary.fill('Improved latency.');
+  const assist = page.getByRole('button', { name: 'AI Assist' });
+  await assist.click();
+  await page.getByRole('button', { name: 'Keep original' }).click();
+  await expect(summary).toHaveValue('Improved latency.');
+  await assist.click();
+  const apply = page.getByRole('button', { name: 'Apply changes' });
+  await expect(apply).toBeDisabled();
+  await page.getByLabel('I verified these numbers').check();
+  await expect(apply).toBeEnabled();
+  const draft = page.getByLabel('AI suggestion');
+  await draft.fill('Reduced latency by 40%.');
+  await expect(apply).toBeDisabled();
+  await draft.fill('Reduced application latency.');
+  await apply.click();
+  await expect(summary).toHaveValue('Reduced application latency.');
+});

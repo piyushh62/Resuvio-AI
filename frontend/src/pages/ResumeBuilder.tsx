@@ -1,3 +1,4 @@
+import { SuggestionReview, type Suggestion } from "@/components/resume-builder/SuggestionReview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
 import { useSearchParams } from "react-router-dom";
@@ -134,6 +135,7 @@ const ResumeBuilder = () => {
   const [removeMode, setRemoveMode] = useState(false);
   const [reorderMode, setReorderMode] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [review, setReview] = useState<Suggestion | null>(null);
   const [isAssisting, setIsAssisting] = useState(false);
   const [isParsingUpload, setIsParsingUpload] = useState(false);
   const [analysisStep, setAnalysisStep] = useState(0);
@@ -203,6 +205,7 @@ const ResumeBuilder = () => {
 
   // Undo/Redo keyboard shortcuts
   useEffect(() => {
+    if (review) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "z") {
         e.preventDefault();
@@ -217,7 +220,7 @@ const ResumeBuilder = () => {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [undo, redo]);
+  }, [undo, redo, review]);
 
   const handleUndo = () => {
     const restored = undo(resumeRef.current);
@@ -464,9 +467,22 @@ const ResumeBuilder = () => {
         currentText,
         context: `${resume.personal.headline}\n${resume.targetJobDescription}`,
       });
-      apply(response.data.suggestion || "");
-      setSavedState("unsaved");
-      toast.success("AI suggestion applied");
+      const draft = response.data?.suggestion;
+      if (typeof draft !== "string" || !draft.trim()) {
+        toast.error("AI returned no text. Your resume is unchanged.");
+        return;
+      }
+      setReview({
+        field: fieldType, original: currentText, draft,
+        apply: (text) => {
+          if (resumeRef.current !== resume) {
+            toast.error("Your resume changed. Request a new suggestion to avoid overwriting your edits.");
+            return;
+          }
+          apply(text);
+          toast.success("Changes applied");
+        },
+      });
     } catch (error: unknown) {
       const apiError = error as ApiErrorLike;
       toast.error(apiError.response?.data?.message || "AI assist failed");
@@ -644,8 +660,9 @@ const ResumeBuilder = () => {
             }
             isAssisting={isAssisting}
           >
-            <Field label="Professional Summary">
+            <Field label="Professional Summary" htmlFor="resume-summary">
               <Textarea
+                id="resume-summary"
                 value={resume.summary}
                 onChange={(e) =>
                   updateResume((draft) => { draft.summary = e.target.value; return draft; })
@@ -1357,6 +1374,7 @@ const ResumeBuilder = () => {
       />
 
       {/* ── Template Dialog ── */}
+      {review && <SuggestionReview suggestion={review} dismiss={() => setReview(null)} />}
       <TemplateDialog
         open={templateDialogOpen}
         onOpenChange={(open) => {
