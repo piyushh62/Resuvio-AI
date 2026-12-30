@@ -1,4 +1,5 @@
 {
+  "buildCommand": "node scripts/check-env.mjs && npm run build",
   "rewrites": [
     {
       "source": "/(.*)",
