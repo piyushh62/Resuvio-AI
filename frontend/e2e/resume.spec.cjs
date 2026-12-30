@@ -209,3 +209,21 @@ test('review AI numbers before changing a resume', async ({ page }) => {
   await apply.click();
   await expect(summary).toHaveValue('Reduced application latency.');
 });
+
+test('compare a keyword in context and clear stale excerpts on edit', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try an example' }).click();
+  const compare = page.locator('#compare');
+  const context = compare.getByRole('region', { name: 'Keyword context' });
+  await compare.getByRole('button', { name: 'react', exact: true }).press('Enter');
+  await expect(context.locator('mark')).toHaveText(['React', 'React']);
+  await compare.getByRole('button', { name: 'node.js' }).click();
+  await expect(context.getByText(/No exact match/)).toBeVisible();
+  await compare.getByLabel('Resume text').fill('Built APIs with Node.js');
+  await expect(context).toHaveCount(0);
+  await compare.getByRole('button', { name: 'node.js' }).click();
+  await expect(context.locator('mark')).toHaveText(['Node.js', 'Node.js']);
+  await compare.getByRole('button', { name: 'Clear both' }).click();
+  await expect(context).toHaveCount(0);
+});
