@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Button } from "@/components/ui/button";
 import { Menu, X, ArrowRight, Sun, Moon, Star } from 'lucide-react';
@@ -8,6 +8,8 @@ import { SignInPromptModal } from './SignInPromptModal';
 import { motion, AnimatePresence } from 'framer-motion';
 
 export function Navbar() {
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const closeMenu = useRef<HTMLButtonElement>(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [showSignInModal, setShowSignInModal] = useState(false);
@@ -26,13 +28,19 @@ export function Navbar() {
   }, []);
 
   useEffect(() => {
-    if (isMenuOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
+    if (!isMenuOpen) return;
+    const trigger = menuTrigger.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeMenu.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsMenuOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKey);
+      trigger?.focus({ preventScroll: true });
     };
   }, [isMenuOpen]);
 
@@ -209,6 +217,10 @@ export function Navbar() {
               variant="ghost"
               size="icon"
               className="text-muted-foreground hover:text-foreground hover:bg-muted/50 w-9 h-9"
+              ref={menuTrigger}
+              aria-label="Navigation menu"
+              aria-expanded={isMenuOpen}
+              aria-controls={isMenuOpen ? 'mobile-navigation' : undefined}
               onClick={() => setIsMenuOpen(!isMenuOpen)}
             >
               {isMenuOpen ? <X size={22} /> : <Menu size={22} />}
@@ -287,6 +299,7 @@ export function Navbar() {
         <AnimatePresence>
           {isMenuOpen && (
             <motion.div
+              id="mobile-navigation"
               className="md:hidden fixed top-0 right-0 h-full w-4/5 max-w-sm bg-background z-50 border-l border-border/50"
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
@@ -296,7 +309,7 @@ export function Navbar() {
               <div className="p-6 flex flex-col h-full">
                 <div className="flex justify-between items-center mb-10">
                   <span className="font-bold text-lg text-foreground font-heading">Menu</span>
-                  <Button variant="ghost" size="icon" className="text-muted-foreground hover:bg-muted/50 w-9 h-9" onClick={() => setIsMenuOpen(false)}>
+                  <Button ref={closeMenu} aria-label="Close menu" variant="ghost" size="icon" className="text-muted-foreground hover:bg-muted/50 w-9 h-9" onClick={() => setIsMenuOpen(false)}>
                     <X size={22} />
                   </Button>
                 </div>

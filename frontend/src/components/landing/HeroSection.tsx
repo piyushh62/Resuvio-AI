@@ -139,7 +139,7 @@ export function HeroSection({ onGetStarted }: { onGetStarted: () => void }) {
                         </svg>
                         <span className="absolute inset-0 flex items-center justify-center text-sm font-bold text-foreground">92</span>
                       </div>
-                      <div className="text-[10px] text-emerald-500 font-medium">Excellent</div>
+                      <div className="text-[10px] text-emerald-800 dark:text-emerald-300 font-medium">Excellent</div>
                     </div>
 
                     <div className="bg-background/50 rounded-xl p-4 border border-border/30">

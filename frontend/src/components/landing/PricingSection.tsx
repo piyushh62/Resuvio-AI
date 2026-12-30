@@ -91,6 +91,9 @@ export function PricingSection({ onGetStarted }: { onGetStarted: () => void }) {
         >
           <span className={`text-sm font-medium transition-colors ${!isYearly ? 'text-foreground' : 'text-muted-foreground'}`}>Monthly</span>
           <button
+            role="switch"
+            aria-label="Yearly billing"
+            aria-checked={isYearly}
             onClick={() => setIsYearly(!isYearly)}
             className={`relative w-14 h-7 rounded-full transition-colors duration-300 ${isYearly ? 'bg-gradient-to-r from-violet-500 to-blue-500' : 'bg-muted'}`}
           >
