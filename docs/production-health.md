@@ -10,7 +10,16 @@ Each service runs independently and retries once after ten seconds. The check al
 | Backend | Check Render startup logs, the public credit limits response and CORS for the deployed frontend. Confirm that protected endpoints still reject anonymous requests and return rate limit headers. |
 | Anonymous request returns 200 | Treat as a potential incident. Restrict the affected route, inspect access logs and follow [SECURITY.md](../SECURITY.md). Avoid posting responses publicly. |
 
-The failure signal is a red GitHub Actions run. No email, SMS or external incident service is configured by this workflow.
+## External notifications
+
+One notification job runs after the probes on a failed main run. It sends only a short message and the Actions run link. Configure GitHub Actions repository secrets for each channel you want to enable. Leave unused channels empty.
+
+| Channel | Secrets | Requirements |
+| --- | --- | --- |
+| Email | SMTP_HOST, SMTP_USER, SMTP_PASSWORD, ALERT_FROM, ALERT_TO | Implicit TLS on port 465, authorized sender and one recipient. Use a dedicated app password. |
+| SMS | TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_FROM, TWILIO_TO | SMS-enabled Twilio number and permitted recipient in E.164 format. Charges may apply. |
+
+Each failed run, including reruns, can send another message. A missing configuration or rejected submission fails the notification job if neither channel is available. Partial configurations fail the job even when another channel succeeds. Provider acceptance does not confirm delivery. Check your inbox and provider records. If Actions itself is unavailable, this workflow cannot notify you.
 
 ## Reproduce with Node.js 22
 

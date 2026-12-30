@@ -38,6 +38,7 @@ jobs:
       - name: Check tracked deployment files and monitoring tests
         working-directory: .
         run: |
+          python3 -m unittest discover -s scripts -p 'test_notify.py'
           node --test scripts/production.test.mjs
           git ls-files -z | node scripts/check-tracked.mjs
 
