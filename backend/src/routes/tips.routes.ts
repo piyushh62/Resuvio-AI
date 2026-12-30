@@ -1,3 +1,4 @@
+import { apiLimit } from '../middleware/rateLimit';
 import { Router } from 'express';
 // Import controller
 import { getTips } from '../controllers/tips.controller';
@@ -9,6 +10,7 @@ const router = Router();
 // GET /api/tips - Fetch general resume tips
 router.get(
     '/', 
+    apiLimit,
     // authenticateToken, // Add this later if tips become personalized
     getTips 
 );

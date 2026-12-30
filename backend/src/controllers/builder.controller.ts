@@ -210,7 +210,7 @@ export const downloadGeneratedResume = async (req: CustomRequest, res: Response)
 
     } catch (error: unknown) {
         if (error instanceof Error) {
-            console.error(`[download]: Error generating or downloading PDF for resume ${req.params.generatedResumeId}:`, error.message);
+            console.error('[download]: Error generating or downloading PDF.');
             if (!res.headersSent) { // Avoid sending error if response already started
                 if (error.message.includes('GOOGLE_API_KEY_INVALID')) {
                     res.status(500).json({ message: 'Internal Server Error: Invalid Gemini API Key configured.' });
@@ -925,7 +925,7 @@ export const analyzeWorkspaceResume = async (req: CustomRequest, res: Response):
 
     } catch (error: unknown) {
         if (error instanceof Error) {
-            console.error(`[analyzeWorkspace]: Error analyzing workspace ${req.params.resumeId}:`, error.message);
+            console.error('[analyzeWorkspace]: Error analyzing workspace.');
             res.status(500).json({ message: 'Internal server error analyzing workspace', error: error.message });
         }
     }

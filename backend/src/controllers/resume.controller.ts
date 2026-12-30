@@ -183,7 +183,7 @@ export const analyzeResume = async (req: CustomRequest, res: Response): Promise<
 
         } catch (parseError: unknown) {
             if (parseError instanceof Error) {
-                console.error(`[analyze]: Error parsing Gemini response for resume ${resumeId}:`, parseError.message);
+                console.error('[analyze]: Error parsing Gemini response.');
                 // Log the raw response for debugging
                 console.error(`[analyze]: Raw AI response: ${aiTextResponse}`);
                 res.status(500).json({ message: 'Failed to parse AI analysis response', error: parseError.message });
@@ -206,7 +206,7 @@ export const analyzeResume = async (req: CustomRequest, res: Response): Promise<
 
     } catch (error: unknown) {
         if (error instanceof Error) {
-            console.error(`[analyze]: Error during resume analysis for resume ${req.params.resumeId}:`, error.message);
+            console.error('[analyze]: Error during resume analysis.');
             if ((error as ApiError).message.includes('GOOGLE_API_KEY_INVALID')) {
                 res.status(500).json({ message: 'Internal Server Error: Invalid Gemini API Key configured.' });
             } else if ((error as ApiError).code === 'permission-denied' || (error as ApiError).status === 'PERMISSION_DENIED') {
@@ -299,7 +299,7 @@ export const getResumeById = async (req: CustomRequest, res: Response): Promise<
         res.status(200).json({ resume: { id: resumeDoc.id, ...resumeData } });
     } catch (error: unknown) {
         if (error instanceof Error) {
-            console.error(`[getResumeById]: Error fetching resume ${req.params.id}:`, error.message);
+            console.error('[getResumeById]: Error fetching resume.');
             res.status(500).json({ message: 'Internal server error fetching resume', error: error.message });
         }
     }
@@ -341,7 +341,7 @@ export const deleteResume = async (req: CustomRequest, res: Response): Promise<v
         res.status(200).json({ message: 'Resume deleted successfully' });
     } catch (error: unknown) {
         if (error instanceof Error) {
-            console.error(`[deleteResume]: Error deleting resume ${req.params.id}:`, error.message);
+            console.error('[deleteResume]: Error deleting resume.');
             res.status(500).json({ message: 'Internal server error deleting resume', error: error.message });
         }
     }

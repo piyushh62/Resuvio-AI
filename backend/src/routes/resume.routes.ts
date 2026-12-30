@@ -1,3 +1,4 @@
+import { apiLimit, processingLimit } from '../middleware/rateLimit';
 import { checkCredits } from '../middleware/credit.middleware';
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.middleware';
@@ -10,6 +11,7 @@ const router = Router();
 // GET /api/resumes - Get list of uploaded resumes for the user
 router.get(
     '/', // Root path relative to /api/resumes
+    apiLimit,
     authenticateToken,
     getUploadedResumes
 );
@@ -17,6 +19,7 @@ router.get(
 // POST /api/resumes/upload - Upload and parse a resume
 router.post(
     '/upload',
+    processingLimit,
     authenticateToken,
     upload.single('resumeFile'), // Handle single file upload named 'resumeFile'
     uploadResume // Process the uploaded file
@@ -25,6 +28,7 @@ router.post(
 // POST /api/resumes/:resumeId/analyze - Analyze a specific resume
 router.post(
     '/:resumeId/analyze',
+    processingLimit,
     authenticateToken,
     checkCredits('resumeAnalysis'),
     analyzeResume // Call the analysis controller function
@@ -33,6 +37,7 @@ router.post(
 // GET /api/resumes/:id - Get a specific uploaded resume
 router.get(
     '/:id',
+    apiLimit,
     authenticateToken,
     getResumeById
 );
@@ -40,6 +45,7 @@ router.get(
 // DELETE /api/resumes/:id - Delete a specific uploaded resume
 router.delete(
     '/:id',
+    apiLimit,
     authenticateToken,
     deleteResume
 );

@@ -1,10 +1,11 @@
+import { apiLimit } from '../middleware/rateLimit';
 import { Router, Request, Response } from 'express';
 import { authenticateToken } from '../middleware/auth.middleware';
 
 const router = Router();
 
 // GET /api/activity/recent - Get recent activity for the user
-router.get('/recent', authenticateToken, (req: Request, res: Response) => {
+router.get('/recent', apiLimit, authenticateToken, (req: Request, res: Response) => {
     // For now, return mock data. In a real application, this would fetch from a database.
     const mockActivities = [
         {
