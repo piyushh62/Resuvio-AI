@@ -21,6 +21,9 @@ export function isAllowedResource(url: string): boolean {
         || url.startsWith('https://fonts.gstatic.com/');
 }
 
+// One Chromium process at a time per API worker. Never queue resume HTML in memory.
+let renderingPdf = false;
+
 export const exportResume = async (req: CustomRequest, res: Response): Promise<void> => {
     try {
         if (!req.user) {
@@ -45,31 +48,41 @@ export const exportResume = async (req: CustomRequest, res: Response): Promise<v
 
             console.log(`[export]: Generating PDF for ${req.user.uid}`);
             
-            // Launch puppeteer
-            const browser = await puppeteer.launch({
-                headless: true,
-                args: ['--no-sandbox', '--disable-setuid-sandbox']
-            });
-            // The HTML comes from the client: no scripts, and no requests
-            // to anything except inline data and Google Fonts.
+            if (renderingPdf) {
+                res.setHeader('Retry-After', '5');
+                res.status(503).json({ message: 'PDF renderer busy. Please retry shortly.' });
+                return;
+            }
+
+            renderingPdf = true;
             let pdfBuffer: Uint8Array;
             try {
-                const page = await browser.newPage();
-                await page.setJavaScriptEnabled(false);
-                await page.setRequestInterception(true);
-                page.on('request', request => {
-                    void (isAllowedResource(request.url()) ? request.continue() : request.abort());
+                const browser = await puppeteer.launch({
+                    headless: true,
+                    args: ['--no-sandbox', '--disable-setuid-sandbox']
                 });
-                await page.setContent(html, { waitUntil: 'load', timeout: 15_000 });
-                // Web fonts start loading after 'load'. Without them the text can print blank.
-                await page.waitForNetworkIdle({ idleTime: 500, timeout: 10_000 });
-                pdfBuffer = await page.pdf({
-                    format: 'A4',
-                    printBackground: true,
-                    margin: { top: '0', right: '0', bottom: '0', left: '0' }
-                });
+                // The HTML comes from the client: no scripts, and no requests
+                // to anything except inline data and Google Fonts.
+                try {
+                    const page = await browser.newPage();
+                    await page.setJavaScriptEnabled(false);
+                    await page.setRequestInterception(true);
+                    page.on('request', request => {
+                        void (isAllowedResource(request.url()) ? request.continue() : request.abort());
+                    });
+                    await page.setContent(html, { waitUntil: 'load', timeout: 15_000 });
+                    // Web fonts start loading after 'load'. Without them the text can print blank.
+                    await page.waitForNetworkIdle({ idleTime: 500, timeout: 10_000 });
+                    pdfBuffer = await page.pdf({
+                        format: 'A4',
+                        printBackground: true,
+                        margin: { top: '0', right: '0', bottom: '0', left: '0' }
+                    });
+                } finally {
+                    await browser.close();
+                }
             } finally {
-                await browser.close();
+                renderingPdf = false;
             }
 
             res.setHeader('Content-Type', 'application/pdf');

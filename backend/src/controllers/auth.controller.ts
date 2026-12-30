@@ -13,7 +13,7 @@ interface CustomRequest extends Request {
 // Placeholder for signup function
 export const signup = async (req: CustomRequest, res: Response): Promise<void> => {
     try {
-        const { email, password, displayName } = req.body;
+        const { email, password, displayName } = req.body ?? {};
 
         // Basic validation
         if (!email || !password || !displayName) {
@@ -57,14 +57,3 @@ export const signup = async (req: CustomRequest, res: Response): Promise<void> =
         }
     }
 };
-
-// Actual login function (placeholder implementation)
-export const login = async (req: CustomRequest, res: Response): Promise<void> => {
-    // Note: Firebase Auth login is typically handled client-side.
-    // The backend usually verifies the ID token sent by the client after login.
-    // This endpoint might be used for custom logic or session management if needed,
-    // but often isn't strictly necessary when using Firebase client-side auth.
-    console.warn("[auth]: /login endpoint hit - usually not needed with Firebase client-side auth.");
-    res.status(501).json({ message: 'Login endpoint not typically implemented for Firebase Auth; verify ID token instead.' });
-    // No try/catch needed for this simple placeholder
-}; 

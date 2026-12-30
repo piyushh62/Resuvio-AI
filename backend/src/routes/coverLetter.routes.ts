@@ -7,7 +7,7 @@ import { requireAuth } from '../middleware/auth.middleware';
 const router = Router();
 
 // POST /api/cover-letter/generate - Generate a cover letter
-router.post('/generate', processingLimit, requireAuth, checkCredits('coverLetter'), generateCoverLetterController);
+router.post('/generate', requireAuth, processingLimit, checkCredits('coverLetter'), generateCoverLetterController);
 
 // GET /api/cover-letter - Get all cover letters for user
 router.get('/', apiLimit, requireAuth, getCoverLetters);

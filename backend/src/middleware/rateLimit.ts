@@ -11,4 +11,10 @@ const options = {
 
 export const apiLimit = rateLimit({ ...options, limit: 120 });
 export const authLimit = rateLimit({ ...options, limit: 10 });
-export const processingLimit = rateLimit({ ...options, limit: 20 });
+export const anonymousLimit = rateLimit({ ...options, limit: 20 });
+export const processingLimit = rateLimit({
+    ...options,
+    limit: 20,
+    // Only mounted after Firebase has verified the user.
+    keyGenerator: req => (req as typeof req & { user: { uid: string } }).user.uid,
+});

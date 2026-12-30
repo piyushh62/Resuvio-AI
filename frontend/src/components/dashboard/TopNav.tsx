@@ -1,5 +1,6 @@
 import { BellIcon, Search, User, Settings, LogOut, HelpCircle, Sun, Moon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
@@ -22,6 +23,7 @@ export function TopNav() {
   const { theme, toggleTheme } = useTheme();
   const [hasNotifications] = useState(true);
   const navigate = useNavigate();
+  const [panel, setPanel] = useState<"profile" | "settings" | null>(null);
 
   const handleLogout = async () => {
     await logout();
@@ -75,7 +77,7 @@ export function TopNav() {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className="relative gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 pr-2 sm:pr-4 rounded-full hover:bg-accent">
+            <Button aria-label="Account menu" variant="ghost" className="relative gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 pr-2 sm:pr-4 rounded-full hover:bg-accent">
               <Avatar className="h-7 w-7 sm:h-8 sm:w-8 border border-border">
                 <AvatarImage src={user?.photoURL || ''} />
                 <AvatarFallback className="bg-secondary text-foreground font-medium text-xs sm:text-sm">{getInitials()}</AvatarFallback>
@@ -93,11 +95,11 @@ export function TopNav() {
               </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="flex items-center cursor-pointer text-sm">
+            <DropdownMenuItem onSelect={() => setPanel("profile")} className="flex items-center cursor-pointer text-sm">
               <User className="mr-2 h-4 w-4 text-muted-foreground" />
               <span>My Profile</span>
             </DropdownMenuItem>
-            <DropdownMenuItem className="flex items-center cursor-pointer text-sm">
+            <DropdownMenuItem onSelect={() => setPanel("settings")} className="flex items-center cursor-pointer text-sm">
               <Settings className="mr-2 h-4 w-4 text-muted-foreground" />
               <span>Settings</span>
             </DropdownMenuItem>
@@ -111,6 +113,26 @@ export function TopNav() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <Dialog open={panel !== null} onOpenChange={open => { if (!open) setPanel(null); }}>
+          <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-xl">
+            <DialogHeader>
+              <DialogTitle>{panel === "profile" ? "My Profile" : "Settings"}</DialogTitle>
+              <DialogDescription>
+                {panel === "profile" ? "Your signed-in account" : "Appearance is saved on this device."}
+              </DialogDescription>
+            </DialogHeader>
+            {panel === "profile" ? (
+              <dl className="space-y-2 text-sm [overflow-wrap:anywhere]">
+                <div><dt className="text-muted-foreground">Display name</dt><dd>{user?.displayName || "Not set"}</dd></div>
+                <div><dt className="text-muted-foreground">Email</dt><dd>{user?.email || "Not set"}</dd></div>
+              </dl>
+            ) : (
+              <Button variant="outline" onClick={toggleTheme}>
+                {theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+              </Button>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     </header>
   );

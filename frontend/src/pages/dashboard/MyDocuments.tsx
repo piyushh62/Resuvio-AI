@@ -45,7 +45,7 @@ interface UploadedResumeSummary {
   originalFilename: string;
   uploadTimestamp: { _seconds: number; _nanoseconds: number };
   overallScore?: number;
-  analysisTimestamp?: { _seconds: number; _nanoseconds: number };
+  analysisTimestamp?: string | null;
 }
 
 interface GeneratedResumeSummary {

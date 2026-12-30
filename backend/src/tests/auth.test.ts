@@ -149,4 +149,14 @@ describe('POST /api/auth/signup', () => {
         expect(mockSet).not.toHaveBeenCalled();
     });
 
-}); 
+});
+
+it('rejects an absent signup body without touching Firebase', async () => {
+    mockCreateUser.mockClear();
+    await request(app).post('/api/auth/signup').expect(400);
+    expect(mockCreateUser).not.toHaveBeenCalled();
+});
+
+it('does not expose a password login stub', async () => {
+    await request(app).post('/api/auth/login').expect(404);
+});

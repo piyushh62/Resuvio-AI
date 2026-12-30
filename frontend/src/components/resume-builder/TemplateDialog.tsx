@@ -4,6 +4,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { templates } from "./constants";
 import type { TemplateId } from "./types";
@@ -109,9 +110,9 @@ const TemplateDialog = ({
     <DialogContent className="mx-auto max-w-[95vw] overflow-hidden p-3 sm:max-w-md md:max-w-xl lg:max-w-2xl sm:p-4 md:p-5 bg-card">
       <DialogHeader className="mb-2 sm:mb-3">
         <DialogTitle className="text-sm sm:text-base md:text-lg text-foreground">Choose a template</DialogTitle>
-        <p className="text-[11px] text-muted-foreground sm:text-xs">
+        <DialogDescription className="text-[11px] text-muted-foreground sm:text-xs">
           You can change the template at any time.
-        </p>
+        </DialogDescription>
       </DialogHeader>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3 md:gap-4">
         {templates.map((template) => (

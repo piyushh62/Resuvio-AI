@@ -1,5 +1,6 @@
 import { resumeInput } from '../models/resume-validation';
 import { Request, Response } from 'express';
+import { analysisTime } from '../models/analysisTime';
 import { GeneratedResume, ResumeInputData } from '../models/generated-resume.model';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import pdfParse from 'pdf-parse';
@@ -17,6 +18,7 @@ interface WorkspaceResumeDraft {
     userId: string;
     title: string;
     workspaceData: unknown;
+    analysis?: Record<string, unknown>;
     createdAt?: admin.firestore.FieldValue | admin.firestore.Timestamp;
     updatedAt: admin.firestore.FieldValue | admin.firestore.Timestamp;
 }
@@ -366,6 +368,7 @@ export const getWorkspaceResume = async (req: CustomRequest, res: Response): Pro
             resumeId: resumeDoc.id,
             title: data.title,
             workspaceData: data.workspaceData,
+            analysis: data.analysis && { ...data.analysis, analysisTimestamp: analysisTime(data.analysis.analysisTimestamp) },
             updatedAt: data.updatedAt,
         });
     } catch (error: unknown) {
@@ -913,7 +916,7 @@ export const analyzeWorkspaceResume = async (req: CustomRequest, res: Response):
         const analysisResult = await generateJson(prompt);
 
         // Save analysis to the workspace document so they can see their score history
-        await docRef.update({
+        const saved = await docRef.update({
             analysis: {
                 ...(analysisResult as object),
                 analysisTimestamp: admin.firestore.FieldValue.serverTimestamp()
@@ -922,7 +925,7 @@ export const analyzeWorkspaceResume = async (req: CustomRequest, res: Response):
 
         console.log(`[analyzeWorkspace]: Analysis results updated in Firestore for workspace: ${resumeId}`);
 
-        res.status(200).json({ message: 'Workspace analyzed successfully', analysis: analysisResult });
+        res.status(200).json({ message: 'Workspace analyzed successfully', analysis: { ...(analysisResult as object), analysisTimestamp: analysisTime(saved.writeTime) } });
 
     } catch (error: unknown) {
         if (error instanceof Error) {
