@@ -6,7 +6,14 @@ import { authenticateToken } from '../middleware/auth.middleware';
 import { uploadResume, analyzeResume, getUploadedResumes, getResumeById, deleteResume } from '../controllers/resume.controller';
 import upload from '../config/multer.config'; // Import the configured multer instance
 
+import { analysisJob } from '../controllers/analysisJob.controller';
+
 const router = Router();
+
+router.get('/jobs/:key', apiLimit, authenticateToken, analysisJob);
+router.delete('/jobs/:key', apiLimit, authenticateToken, analysisJob);
+router.post('/jobs/:key', authenticateToken, processingLimit, analysisJob);
+router.post('/jobs/:key/copy', authenticateToken, processingLimit, analysisJob);
 
 // GET /api/resumes - Get list of uploaded resumes for the user
 router.get(

@@ -115,6 +115,7 @@ export interface ResumeCustomization {
 }
 
 export interface ResumeWorkspace {
+  reviewSuggestions?: string[];
   title: string;
   templateId: TemplateId;
   stylePreset: StylePreset;

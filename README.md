@@ -21,6 +21,7 @@ The [recorded walkthrough](docs/tour.mp4) uses a fictional candidate and simulat
 
 | Task | Where to start |
 | --- | --- |
+| Analyze a resume | Select a PDF, DOCX or saved draft in Analyze. A successful analysis uses one credit. Reopen the result for free or review suggestions in a separate Builder copy. |
 | Adapt a resume to a role | Compare the job description and resume, then review suggested edits for accuracy. |
 | Revise a draft | Edit sections in the builder, preview changes and return to saved workspaces. |
 | Write a cover letter | Select a resume and use the target role to guide a first draft. |

@@ -1,3 +1,4 @@
+import { jobRef } from './analysisJob.controller';
 import { parseAnalysis } from '../models/resume-validation';
 import { Request, Response } from 'express';
 import { analysisTime } from '../models/analysisTime';
@@ -76,6 +77,26 @@ export const uploadResume = async (req: CustomRequest, res: Response): Promise<v
         };
 
         // Use imported db service
+        const key = req.body?.analysisKey;
+        if (key) {
+            if (typeof key !== 'string' || !/^[a-zA-Z0-9-]{16,80}$/.test(key) ||
+                !parsedText.trim() || parsedText.length > 100000) {
+                res.status(422).json({ message: 'Choose a readable PDF or DOCX with up to 100,000 characters.' });
+                return;
+            }
+            const ref = jobRef(userId, key);
+            const upload = db.collection('resumes').doc();
+            const resumeId = await db.runTransaction(async tx => {
+                const existing = (await tx.get(ref)).data();
+                if (existing) return existing.source?.kind === 'upload' ? existing.source.id : null;
+                tx.set(upload, resumeData);
+                tx.set(ref, { state: 'uploaded', source: { kind: 'upload', id: upload.id } });
+                return upload.id;
+            });
+            if (!resumeId) { res.status(409).json({ message: 'Upload stopped.' }); return; }
+            res.status(201).json({ resumeId });
+            return;
+        }
         const resumeRef = await db.collection('resumes').add(resumeData);
         console.log(`[upload]: Resume data saved to Firestore with ID: ${resumeRef.id}`);
 

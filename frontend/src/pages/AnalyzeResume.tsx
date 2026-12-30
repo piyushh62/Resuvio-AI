@@ -1,23 +1,12 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { isAxiosError } from "axios";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResumeScoreCard } from "@/components/ResumeScoreCard";
-import { Input } from "@/components/ui/input";
-// Removed client-side utils for parsing/analysis
-// import { analyzeResume, parseResumeText, ResumeAnalysis } from "@/utils/resumeUtils";
-import { toast } from "sonner";
-import { CircleDashed, Upload, FileText, X, CheckCircle2, AlertTriangle, ChevronRight, ArrowRight, BarChart4, Lightbulb, Award } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import apiClient from "@/lib/api"; // Import apiClient
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Award, BarChart4, CheckCircle2, Lightbulb, Upload } from "lucide-react";
+import api from "@/lib/api";
 
-// Type for the nested analysis data
 interface ResumeAnalysis {
   overallScore: number;
   categoryScores: {
@@ -30,508 +19,211 @@ interface ResumeAnalysis {
   suggestions: string[];
   strengths: string[];
   analysisTimestamp?: string | null;
+  jobKey?: string;
 }
 
-type ApiErrorLike = {
-  response?: {
-    data?: {
-      message?: string;
-    };
-  };
-  request?: unknown;
-  message?: string;
+
+
+type Source = { kind: "upload" | "workspace"; id: string };
+type Job = {
+  state: "uploaded" | "analyzing" | "saving" | "complete" | "failed" | "cancelled";
+  source?: Source;
+  analysis?: ResumeAnalysis;
 };
+type Selection = { key: string; file?: File; source?: Source };
+const endpoint = (key: string) => "/api/resumes/jobs/" + encodeURIComponent(key);
+const message = (error: unknown) => isAxiosError(error) && error.response?.data?.message ||
+  "The request did not finish. Retry to check the saved job.";
 
-// Type for the actual API response structure for analysis endpoint
-interface AnalyzeApiResponse {
-  message: string;
-  analysis: ResumeAnalysis;
-}
+export default function AnalyzeResume() {
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const key = params.get("job");
+  const uploadedId = params.get("uploadedId");
+  const [options, setOptions] = useState<(Source & { label: string })[]>([]);
+  const [listError, setListError] = useState(false);
+  const [analysisResult, setResult] = useState<ResumeAnalysis>();
+  const [progress, setProgress] = useState("");
+  const [error, setError] = useState("");
+  const [copying, setCopying] = useState(false);
+  const selection = useRef<Selection | null>(null);
+  const active = useRef<AbortController | null>(null);
 
-const AnalyzeResume = () => {
-  const [file, setFile] = useState<File | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [uploadedResumeId, setUploadedResumeId] = useState<string | null>(null);
-  const [uploadedResumeText, setUploadedResumeText] = useState<string | null>(null);
-  const [analysisResult, setAnalysisResult] = useState<ResumeAnalysis | null>(null); // State to hold analysis results
-  const [isDragActive, setIsDragActive] = useState(false);
-  const [workspaces, setWorkspaces] = useState<{ id: string; title?: string }[]>([]);
-  const [selectedWorkspaceId, setSelectedWorkspaceId] = useState<string>("");
-
-  useEffect(() => {
-    const fetchWorkspaces = async () => {
-      try {
-        const res = await apiClient.get('/api/builder/workspaces');
-        if (res.data && res.data.workspaces) {
-          setWorkspaces(res.data.workspaces);
-        }
-      } catch (error) {
-        console.error("Failed to fetch workspaces", error);
-      }
-    };
-    fetchWorkspaces();
+  const loadChoices = useCallback(async () => {
+    setListError(false);
+    try {
+      const [drafts, uploads] = await Promise.all([
+        api.get<{ workspaces: {id: string; title: string}[] }>("/api/builder/workspaces"),
+        api.get<{ resumes: {id: string; originalFilename: string}[] }>("/api/resumes"),
+      ]);
+      setOptions([
+        ...drafts.data.workspaces.map(d => ({ kind: "workspace" as const, id: d.id, label: d.title || "Untitled draft" })),
+        ...uploads.data.resumes.map(d => ({ kind: "upload" as const, id: d.id, label: d.originalFilename || "Uploaded resume" })),
+      ]);
+    } catch { setListError(true); }
   }, []);
 
-  const [searchParams] = useSearchParams();
-  const navigate = useNavigate();
+  useEffect(() => { void loadChoices(); }, [loadChoices]);
+
+  const run = useCallback(async (item: Selection, resumeOnly = false) => {
+    if (active.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    active.current = controller;
+    selection.current = item;
+    setResult(undefined);
+    setError("");
+    const path = endpoint(item.key);
+    try {
+      let job: Job | undefined;
+      if (resumeOnly) {
+        setProgress("Checking saved progress…");
+        job = (await api.get<Job>(path, { signal })).data;
+        if (job.source) item.source = job.source;
+      } else {
+        if (item.file && !item.source) {
+          const form = new FormData();
+          form.append("resumeFile", item.file);
+          form.append("analysisKey", item.key);
+          setProgress("Uploading…");
+          const upload = await api.post("/api/resumes/upload", form, {
+            signal, headers: { "Content-Type": "multipart/form-data" },
+            onUploadProgress: ({ progress }) => {
+              if (!signal.aborted && !item.source && progress !== undefined) {
+                setProgress(progress === 1 ? "Extracting resume text…" : "Uploading " + Math.floor(progress * 100) + "%");
+              }
+            },
+          });
+          item.source = { kind: "upload", id: upload.data.resumeId };
+          delete item.file;
+        }
+        if (signal.aborted) return;
+        setProgress("Analyzing and saving your resume…");
+        job = (await api.post<Job>(path, { source: item.source }, { signal })).data;
+      }
+      while (!signal.aborted && job.state === "analyzing") {
+        setProgress("Analysis in progress…");
+        await new Promise(resolve => setTimeout(resolve, 3000));
+        job = (await api.get<Job>(path, { signal })).data;
+      }
+      if (signal.aborted) return;
+      if (job.analysis) setResult(job.analysis);
+      else if (job.state === "cancelled") {
+        selection.current = null;
+        setError("Analysis cancelled.");
+      } else setError(job.state === "saving" ? "Your analysis is ready to save. Retry saving." :
+        job.state === "uploaded" ? "Your upload is saved. Continue analysis." : "Analysis interrupted. Retry this step.");
+    } catch (e) {
+      if (!signal.aborted) {
+        if (isAxiosError(e) && e.response?.status === 404 && !item.source && !item.file) {
+          selection.current = null;
+          setError("No saved upload found. Select the file again.");
+        } else setError(message(e));
+      }
+    } finally {
+      if (active.current === controller) { active.current = null; setProgress(""); }
+    }
+  }, []);
 
   useEffect(() => {
-    const uploadedId = searchParams.get("uploadedId");
-    if (uploadedId) {
-      const loadUploadedResume = async () => {
-        setIsLoading(true);
-        try {
-          const res = await apiClient.get(`/api/resumes/${uploadedId}`);
-          if (res.data?.resume) {
-            setUploadedResumeId(uploadedId);
-            if (res.data.resume.parsedText) {
-              setUploadedResumeText(res.data.resume.parsedText);
-            }
-            if (res.data.resume.analysis) {
-              setAnalysisResult(res.data.resume.analysis);
-            }
-          }
-        } catch (error) {
-          console.error("Failed to load uploaded resume", error);
-          toast.error("Failed to load the selected resume.");
-        } finally {
-          setIsLoading(false);
-        }
-      };
-      loadUploadedResume();
+    if (key && selection.current?.key !== key) {
+      void run({ key }, true);
+    } else if (!key && uploadedId) {
+      const controller = new AbortController();
+      api.get("/api/resumes/" + encodeURIComponent(uploadedId), { signal: controller.signal })
+        .then(({ data }) => {
+          if (data.resume.analysis) setResult(data.resume.analysis);
+          else setError("Select this upload below to start its first analysis.");
+        }).catch(() => { if (!controller.signal.aborted) setError("Could not open this resume."); });
+      return () => controller.abort();
     }
-  }, [searchParams]);
+  }, [key, uploadedId, run]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFile(null);
-    setUploadedResumeId(null);
-    setAnalysisResult(null); // Reset analysis results when new file selected
+  useEffect(() => () => {
+    active.current?.abort();
+    active.current = null;
+    selection.current = null;
+  }, []);
 
-    if (e.target.files && e.target.files[0]) {
-      const selectedFile = e.target.files[0];
-      const fileType = selectedFile.type;
-
-      if (
-        fileType === "application/pdf" ||
-        fileType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-      ) {
-        setFile(selectedFile);
-      } else {
-        toast.error("Please upload a PDF or DOCX file");
-      }
-    }
-  };
-
-  // Function to clear the selected file
-  const clearFile = () => {
-    setFile(null);
-    // Optionally reset input value if needed, though hiding/showing usually suffices
-    const input = document.getElementById('resume-upload') as HTMLInputElement;
-    if (input) input.value = "";
-  };
-
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragActive(true);
-  };
-
-  const handleDragLeave = () => {
-    setIsDragActive(false);
-  };
-
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setIsDragActive(false);
-
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const droppedFile = e.dataTransfer.files[0];
-      const fileType = droppedFile.type;
-
-      if (
-        fileType === "application/pdf" ||
-        fileType === "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-      ) {
-        setFile(droppedFile);
-      } else {
-        toast.error("Please upload a PDF or DOCX file");
-      }
-    }
-  };
-
-  const handleUpload = async () => {
-    if (!file) {
-      toast.error("Please select a file to upload");
+  function start(input: File | Source) {
+    if (active.current) return;
+    if (input instanceof File && (!/\.(pdf|docx)$/i.test(input.name) || !input.size || input.size > 10 * 1024 * 1024)) {
+      selection.current = null;
+      setError("Choose a non-empty PDF or DOCX up to 10 MB.");
       return;
     }
+    const next = crypto.randomUUID();
+    setParams({ job: next }, { replace: true });
+    void run({ key: next, ...(input instanceof File ? { file: input } : { source: input }) });
+  }
 
-    setIsLoading(true);
-    setUploadedResumeId(null);
-    setAnalysisResult(null); // Clear previous analysis on new upload
-
-    const formData = new FormData();
-    formData.append('resumeFile', file);
-
+  async function cancel() {
+    const item = selection.current;
+    if (!item) return;
+    active.current?.abort();
+    const controller = new AbortController();
+    active.current = controller;
+    setProgress("Cancelling…");
     try {
-      const response = await apiClient.post('/api/resumes/upload', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-
-      if (response.status === 201 && response.data.resumeId) {
-        setUploadedResumeId(response.data.resumeId);
-        toast.success(response.data.message || "Resume uploaded successfully!");
-      } else {
-        toast.error("Upload succeeded but response format was unexpected.");
-        console.error("Unexpected upload response:", response);
+      const { data } = await api.delete<Job>(endpoint(item.key), { signal: controller.signal });
+      if (data.analysis) setResult(data.analysis);
+      else {
+        selection.current = null;
+        setParams({}, { replace: true });
+        setError("Cancelled. No analysis credit used.");
+        void loadChoices();
       }
+    } catch {
+      selection.current = null;
+      setError("Cancellation not confirmed. Reload to check status.");
+    } finally { if (active.current === controller) { active.current = null; setProgress(""); } }
+  }
 
-    } catch (error: unknown) {
-      console.error("Upload Error:", error);
-      const apiError = error as ApiErrorLike;
-      let errorMessage = "Error uploading resume. Please try again.";
-      if (apiError.response) {
-        errorMessage = apiError.response.data?.message || errorMessage;
-      } else if (apiError.request) {
-        errorMessage = "Network error. Could not reach the server.";
-      }
-      toast.error(errorMessage);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // --- Analysis Trigger Function --- 
-  const handleAnalysisTrigger = async () => {
-    if (!uploadedResumeId && !selectedWorkspaceId) {
-      toast.error("Please select or upload a resume to analyze.");
-      return;
-    }
-
-    setIsLoading(true);
-    setAnalysisResult(null);
-
+  async function openCopy() {
+    const copyKey = key ?? analysisResult?.jobKey;
+    if (!copyKey || copying) return;
+    setCopying(true);
+    setError("");
     try {
-      // Use the correct API response type here
-      let response;
-      if (selectedWorkspaceId) {
-        response = await apiClient.post<AnalyzeApiResponse>(`/api/builder/workspace/${selectedWorkspaceId}/analyze`);
-      } else {
-        response = await apiClient.post<AnalyzeApiResponse>(`/api/resumes/${uploadedResumeId}/analyze`);
-      }
-
-      // Store the nested 'analysis' object from the response data
-      if (response.status === 200 && response.data?.analysis) { // Check for response.data.analysis
-        console.log("Received analysis data from backend:", response.data.analysis); // Log the data being set
-        setAnalysisResult(response.data.analysis); // Store the nested analysis object
-        toast.success(response.data.message || "Resume analysis complete!"); // Use the message from the response
-      } else {
-        toast.error("Analysis completed but response format was unexpected (missing analysis data).");
-        console.error("Unexpected analysis response:", response);
-      }
-
-    } catch (error: unknown) {
-      console.error("Analysis Error:", error);
-      const apiError = error as ApiErrorLike;
-      let errorMessage = "Failed to analyze resume. Please try again.";
-      if (apiError.response) {
-        errorMessage = apiError.response.data?.message || errorMessage;
-      } else if (apiError.request) {
-        errorMessage = "Network error. Could not reach the server.";
-      }
-      toast.error(errorMessage);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  // Function to reset the component state to allow another upload
-  const handleUploadAnother = () => {
-    setFile(null);
-    setUploadedResumeId(null);
-    setSelectedWorkspaceId("");
-    setAnalysisResult(null);
-  };
-
-  const handleEditUploaded = async () => {
-    if (!file && !uploadedResumeText) {
-      toast.error("No file or resume text to import.");
-      return;
-    }
-    setIsLoading(true);
-    toast.info("Preparing your resume for the builder. This may take a few seconds...");
-    try {
-      let workspaceData;
-      let title = "Imported from Analysis";
-
-      if (file) {
-        // 1. Parse the file into workspace data
-        const formData = new FormData();
-        formData.append("resumeFile", file);
-        const parseRes = await apiClient.post("/api/builder/parse-upload", formData, {
-          headers: { "Content-Type": "multipart/form-data" },
-        });
-        workspaceData = parseRes.data.workspaceData;
-        title = file.name.replace(/\.[^.]+$/, "") || title;
-      } else {
-        // Fallback to parsing text if we just loaded an existing ID
-        const parseRes = await apiClient.post("/api/builder/parse-text", {
-          parsedText: uploadedResumeText,
-          sourceFilename: "Uploaded Resume"
-        });
-        workspaceData = parseRes.data.workspaceData;
-      }
-
-      // 2. Save it as a new workspace
-      const saveRes = await apiClient.post("/api/builder/workspace", {
-        title: title,
-        workspaceData: workspaceData,
-      });
-
-      const newId = saveRes.data.resumeId;
-      toast.success("Resume imported successfully!");
-      navigate(`/dashboard/builder?id=${newId}`);
-    } catch (err) {
-      toast.error("Failed to import resume to builder.");
-      console.error(err);
-      setIsLoading(false);
-    }
-  };
-
-  // Helper function to determine score text color
-  const getScoreColor = (score: number) => {
-    if (score < 50) return 'text-red-500';
-    if (score < 70) return 'text-amber-500';
-    if (score < 90) return 'text-emerald-500';
-    return 'text-indigo-600';
-  };
+      const { data } = await api.post(endpoint(copyKey) + "/copy");
+      navigate("/dashboard/builder?id=" + encodeURIComponent(data.resumeId));
+    } catch (e) { setError(message(e)); }
+    finally { setCopying(false); }
+  }
 
   return (
-    <div className="bg-background min-h-screen">
-      <div className="container mx-auto px-4 sm:px-6 py-6 sm:py-8 md:py-12">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-8 sm:mb-10 md:mb-14">
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold mb-3 sm:mb-4 text-foreground font-heading tracking-tight">ATS Score & AI Analysis</h1>
-            <p className="text-base sm:text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto px-2 leading-relaxed">
-              Upload your resume or select a saved draft to check its ATS score and get AI-powered insights to make it stand out.
-            </p>
-          </div>
-
-          {/* Progress indicators */}
-          <div className="mb-6 sm:mb-8 md:mb-10">
-            <div className="flex items-center justify-center max-w-2xl mx-auto">
-              <div className={`flex flex-col items-center ${analysisResult ? 'opacity-50' : 'opacity-100'}`}>
-                <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center ${file || uploadedResumeId ? 'bg-primary text-primary-foreground' : 'bg-secondary text-primary'}`}>
-                  <Upload size={18} />
-                </div>
-                <span className="mt-1 sm:mt-2 text-xs sm:text-sm font-medium text-foreground">Upload</span>
-              </div>
-              <div className={`w-8 sm:w-12 md:w-16 h-0.5 ${uploadedResumeId || analysisResult ? 'bg-primary' : 'bg-border'} mx-1 sm:mx-2`} />
-              <div className={`flex flex-col items-center ${analysisResult ? 'opacity-50' : 'opacity-100'}`}>
-                <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center ${uploadedResumeId && !analysisResult ? 'bg-primary text-primary-foreground' : 'bg-secondary text-primary'}`}>
-                  <BarChart4 size={18} />
-                </div>
-                <span className="mt-1 sm:mt-2 text-xs sm:text-sm font-medium text-foreground">Analyze</span>
-              </div>
-              <div className={`w-8 sm:w-12 md:w-16 h-0.5 ${analysisResult ? 'bg-primary' : 'bg-border'} mx-1 sm:mx-2`} />
-              <div className="flex flex-col items-center">
-                <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center ${analysisResult ? 'bg-primary text-primary-foreground' : 'bg-secondary text-primary'}`}>
-                  <CheckCircle2 size={18} />
-                </div>
-                <span className="mt-1 sm:mt-2 text-xs sm:text-sm font-medium text-foreground">Results</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Step 1: Upload Form */}
-          {!uploadedResumeId && !analysisResult && (
-            <Card className="mb-8 shadow-sm animate-fade-in bg-card/50 backdrop-blur-sm border-border/40">
-              <CardHeader className="border-b border-border/40 bg-secondary/30">
-                <CardTitle className="flex items-center gap-2 text-xl text-foreground font-heading">
-                  <div className="p-1.5 rounded-md bg-violet-500/10 text-violet-500">
-                    <Upload className="h-5 w-5" />
-                  </div>
-                  Step 1: Choose Your Resume
-                </CardTitle>
-                <CardDescription className="text-muted-foreground text-base">
-                  Upload a PDF/DOCX or select a saved resume draft from the builder
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pt-6">
-
-                {workspaces.length > 0 && (
-                  <div className="mb-6 bg-card border border-border p-4 rounded-xl shadow-sm">
-                    <h3 className="text-sm font-semibold mb-2">Select a Saved Resume</h3>
-                    <Select value={selectedWorkspaceId} onValueChange={(val) => {
-                      setSelectedWorkspaceId(val);
-                      setFile(null); // Clear file if a workspace is chosen
-                      setUploadedResumeId(null);
-                    }}>
-                      <SelectTrigger className="w-full h-11 bg-background">
-                        <SelectValue placeholder="Choose a resume draft to analyze..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {workspaces.map((ws) => (
-                          <SelectItem key={ws.id} value={ws.id}>
-                            {ws.title || "Untitled Resume"}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-
-                <div className="relative flex items-center py-4">
-                  <div className="flex-grow border-t border-border"></div>
-                  <span className="flex-shrink-0 mx-4 text-muted-foreground text-sm font-medium">OR</span>
-                  <div className="flex-grow border-t border-border"></div>
-                </div>
-
-                {/* File input area */}
-                <div
-                  className={`flex flex-col items-center py-6 sm:py-8 md:py-12 border-2 ${isDragActive ? 'border-primary bg-secondary' : 'border-dashed border-border bg-secondary hover:border-primary/50'} rounded-lg transition-all duration-200 ease-in-out`}
-                  onDragOver={handleDragOver}
-                  onDragLeave={handleDragLeave}
-                  onDrop={handleDrop}
-                >
-                  <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-full ${file ? 'bg-primary/10' : 'bg-secondary'} flex items-center justify-center mb-3 sm:mb-4 transition-all`}>
-                    <Upload size={24} className={`sm:size-[30px] ${file ? 'text-primary' : 'text-primary/70'} transition-all`} />
-                  </div>
-                  <p className="text-sm sm:text-lg font-medium mb-1 sm:mb-2 text-foreground">{isDragActive ? 'Drop your file here' : 'Drag and drop your resume'}</p>
-                  <p className="text-muted-foreground mb-6">or</p>
-                  <Input
-                    type="file"
-                    accept=".pdf,.docx"
-                    onChange={handleFileChange}
-                    className="hidden"
-                    id="resume-upload"
-                    disabled={isLoading}
-                  />
-                  <label
-                    htmlFor="resume-upload"
-                    className={`inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 text-primary-foreground bg-primary hover:bg-primary/90 h-10 px-6 py-2 ${isLoading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer shadow-sm hover:shadow'}`}
-                    aria-disabled={isLoading}
-                  >
-                    Browse Files
-                  </label>
-                  {file && (
-                    <div className="mt-6 text-sm flex items-center gap-2 bg-card p-3 rounded-md border border-border shadow-sm max-w-sm w-full">
-                      <div className="p-2 bg-secondary rounded-full">
-                        <FileText className="h-5 w-5 text-primary" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="truncate font-medium text-foreground" title={file.name}>{file.name}</p>
-                        <p className="text-xs text-muted-foreground">{(file.size / 1024).toFixed(1)} KB</p>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        onClick={clearFile}
-                        disabled={isLoading}
-                        title="Clear selection"
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  )}
-                </div>
-                {/* Upload or Analyze Button */}
-                <div className="mt-8 flex justify-center">
-                  {!selectedWorkspaceId ? (
-                    <Button
-                      onClick={handleUpload}
-                      disabled={!file || isLoading}
-                      className="w-full sm:w-auto bg-gradient-to-r from-violet-600 to-blue-600 hover:shadow-lg hover:shadow-primary/25 text-white px-8 py-6 h-12 rounded-xl transition-all duration-300 text-base font-semibold"
-                    >
-                      {isLoading ? (
-                        <>
-                          <CircleDashed className="mr-2 h-5 w-5 animate-spin" />
-                          Uploading...
-                        </>
-                      ) : (
-                        <>
-                          Upload Resume
-                          <ArrowRight className="ml-2 h-5 w-5" />
-                        </>
-                      )}
-                    </Button>
-                  ) : (
-                    <Button
-                      onClick={handleAnalysisTrigger}
-                      disabled={isLoading}
-                      className="w-full sm:w-auto bg-gradient-to-r from-violet-600 to-blue-600 hover:shadow-lg hover:shadow-primary/25 text-white px-8 py-6 h-12 rounded-xl transition-all duration-300 text-base font-semibold"
-                    >
-                      {isLoading ? (
-                        <>
-                          <CircleDashed className="mr-2 h-5 w-5 animate-spin" />
-                          Analyzing Resume...
-                        </>
-                      ) : (
-                        <>
-                          Analyze Selected Resume
-                          <ArrowRight className="ml-2 h-5 w-5" />
-                        </>
-                      )}
-                    </Button>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Step 2: Analyze Button */}
-          {uploadedResumeId && !analysisResult && (
-            <Card className="mb-8 shadow-sm border-border animate-fade-in bg-card">
-              <CardHeader className="border-b border-border bg-secondary">
-                <CardTitle className="flex items-center gap-2 text-xl text-foreground">
-                  <BarChart4 className="h-5 w-5 text-primary" />
-                  Step 2: Analyze Resume
-                </CardTitle>
-                <CardDescription className="text-muted-foreground">
-                  Your resume is uploaded and ready for AI analysis
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-4 p-4 bg-secondary rounded-lg mb-6">
-                  <div className="flex-shrink-0">
-                    <CheckCircle2 className="h-8 w-8 text-primary" />
-                  </div>
-                  <div>
-                    <p className="font-medium text-foreground">Resume uploaded successfully</p>
-                    <p className="text-sm text-muted-foreground">Resume ID: {uploadedResumeId}</p>
-                  </div>
-                </div>
-
-                <p className="text-center mb-8 text-muted-foreground">
-                  Click the button below to get detailed scores and suggestions to improve your resume
-                </p>
-
-                {/* Button to trigger analysis */}
-                <div className="flex justify-center mt-8">
-                  <Button
-                    onClick={handleAnalysisTrigger}
-                    disabled={isLoading}
-                    className="w-full sm:w-auto bg-gradient-to-r from-violet-600 to-blue-600 hover:shadow-lg hover:shadow-primary/25 text-white px-8 py-6 h-12 rounded-xl transition-all duration-300 text-base font-semibold"
-                  >
-                    {isLoading ? (
-                      <>
-                        <CircleDashed className="mr-2 h-5 w-5 animate-spin" />
-                        Analyzing Resume...
-                      </>
-                    ) : (
-                      <>
-                        Analyze Now
-                        <ArrowRight className="ml-2 h-5 w-5" />
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Step 3: Display Analysis Results */}
+    <div className="mx-auto max-w-5xl space-y-6 py-6 sm:px-4">
+      <h1 className="text-3xl font-bold tracking-tight">ATS Score &amp; AI Analysis</h1>
+      {!analysisResult && <Card>
+        <CardHeader>
+          <CardTitle>Choose a resume</CardTitle>
+          <CardDescription id="analysis-cost">PDF or DOCX · Up to 10 MB. Selecting a file or saved resume starts analysis immediately. One credit per successful analysis. Reopening a result is free.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {progress ? <div className="flex flex-wrap items-center justify-between gap-3">
+            <p role="status">{progress}</p>
+            <Button variant="outline" onClick={cancel} disabled={progress === "Cancelling…"}>Cancel</Button>
+          </div> : <>
+            <label className="flex cursor-pointer flex-col items-center rounded-xl border-2 border-dashed p-8 text-center hover:bg-muted focus-within:ring-2"
+              onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const file = e.dataTransfer.files[0]; if (file) start(file); }}>
+              <Upload className="mb-3 text-primary" />Drop a resume or choose a file
+              <input className="sr-only" aria-describedby="analysis-cost" type="file" accept=".pdf,.docx"
+                onChange={e => { const file = e.target.files?.[0]; e.target.value = ""; if (file) start(file); }} />
+            </label>
+            {!!options.length && <select className="w-full rounded-md border bg-background p-3" aria-label="Saved resume" aria-describedby="analysis-cost"
+              value="" onChange={e => { const choice = options[Number(e.target.value)]; if (choice) start({ kind: choice.kind, id: choice.id }); }}>
+              <option disabled value="">Choose a saved resume</option>
+              {options.map((o, i) => <option key={o.kind + o.id} value={i}>{o.kind === "upload" ? "Upload" : "Draft"} · {o.label}</option>)}
+            </select>}
+            {listError && <Button variant="outline" onClick={loadChoices}>Reload saved resumes</Button>}
+          </>}
+        </CardContent>
+      </Card>}
+      {error && <div role="alert" className="space-y-3 rounded-xl border p-4">
+        <p>{error}</p>
+        {!analysisResult && selection.current && !progress &&
+          <Button onClick={() => { if (selection.current) void run(selection.current); }}>Retry this step</Button>}
+      </div>}
           {analysisResult && (
             <div className="space-y-10 animate-fade-in">
               {/* Overall Score */}
@@ -542,7 +234,7 @@ const AnalyzeResume = () => {
                     Overall Resume Score
                   </CardTitle>
                   <CardDescription className="text-muted-foreground">
-                    Based on formatting, content quality, keywords, and impact
+                    An estimate based on formatting, content, keywords and impact. This is not a hiring prediction.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-4 sm:pt-6">
@@ -596,9 +288,9 @@ const AnalyzeResume = () => {
                                   'Your resume needs improvement'}
                             </p>
                             <p className="text-sm text-muted-foreground leading-relaxed">
-                              {analysisResult.overallScore >= 80 ? 'Your resume demonstrates strong formatting, content, and keyword optimization. Apply with confidence!' :
+                              {analysisResult.overallScore >= 80 ? 'Review the category estimates and check every suggested change against your experience.' :
                                 analysisResult.overallScore >= 60 ? 'Your resume has solid elements but could use improvement in some areas to stand out more.' :
-                                  'Your resume requires significant improvements to be competitive in today\'s job market.'}
+                                  'Start with one suggestion that reflects your actual work.'}
                             </p>
                           </div>
                         </div>
@@ -694,52 +386,14 @@ const AnalyzeResume = () => {
                 </Card>
               </div>
 
-              {/* Actions After Analysis */}
-              <div className="bg-card/50 backdrop-blur-sm rounded-2xl p-6 sm:p-8 border border-border/40 shadow-sm mt-8 relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-violet-500/10 to-blue-500/10 blur-2xl -z-10 rounded-full translate-x-1/2 -translate-y-1/2" />
-                <h3 className="text-xl sm:text-2xl font-bold mb-3 text-center text-foreground font-heading">Next Steps</h3>
-                <p className="text-center text-muted-foreground mb-6 sm:mb-8 text-base">
-                  Based on your analysis, improve your resume or find matching jobs
-                </p>
-                <div className="flex flex-wrap gap-3 sm:gap-4 justify-center">
-                  <Button
-                    onClick={handleUploadAnother}
-                    variant="outline"
-                    className="min-w-32 sm:min-w-36 h-10 sm:h-12 border-border hover:bg-secondary hover:text-foreground transition-all"
-                  >
-                    <Upload className="mr-2 h-4 w-4" /> Analyze Another
-                  </Button>
-                  <Button
-                    onClick={() => navigate('/dashboard/builder')}
-                    className="min-w-32 sm:min-w-36 h-10 sm:h-12 bg-primary hover:bg-primary/90 text-primary-foreground transition-all"
-                  >
-                    <FileText className="mr-2 h-4 w-4" /> Build New Resume
-                  </Button>
-                  {selectedWorkspaceId ? (
-                    <Button
-                      onClick={() => navigate(`/dashboard/builder?id=${selectedWorkspaceId}`)}
-                      className="min-w-32 sm:min-w-36 h-10 sm:h-12 bg-violet-600 hover:bg-violet-700 text-white transition-all"
-                    >
-                      <FileText className="mr-2 h-4 w-4" /> Edit This Resume
-                    </Button>
-                  ) : (file || uploadedResumeText) && uploadedResumeId ? (
-                    <Button
-                      onClick={handleEditUploaded}
-                      disabled={isLoading}
-                      className="min-w-32 sm:min-w-36 h-10 sm:h-12 bg-violet-600 hover:bg-violet-700 text-white transition-all"
-                    >
-                      {isLoading ? <CircleDashed className="mr-2 h-4 w-4 animate-spin" /> : <FileText className="mr-2 h-4 w-4" />}
-                      Edit Uploaded Resume
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
+
+      <div className="flex flex-wrap gap-3">
+        <Button variant="outline" disabled={copying} onClick={() => {
+          setParams({}, { replace: true }); selection.current = null; setResult(undefined); setError(""); void loadChoices();
+        }}>Analyze Another</Button>
+        {(key || analysisResult.jobKey) && <Button disabled={copying} onClick={openCopy}>{copying ? "Opening…" : "Apply improvements in a copy"}</Button>}
       </div>
+      </div>)}
     </div>
   );
-};
-
-export default AnalyzeResume;
+}

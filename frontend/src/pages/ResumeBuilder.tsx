@@ -180,6 +180,7 @@ const ResumeBuilder = () => {
             resume.templateId
           )
         );
+        if (response.data.workspaceData?.reviewSuggestions) setActiveSection("summary");
         setResumeId(currentId);
         setSavedState("saved");
         setTemplateDialogOpen(false);
@@ -910,6 +911,15 @@ const ResumeBuilder = () => {
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-background text-foreground">
 
+      {Array.isArray(resume.reviewSuggestions) && (
+        <details className="max-h-[30vh] flex-shrink-0 overflow-auto border-b bg-muted px-4 py-2 text-sm" open>
+          <summary className="cursor-pointer font-semibold">Review copy · Original unchanged</summary>
+          <p className="my-2">Edit the draft below. Check each suggestion against your experience before saving.</p>
+          <ul className="list-disc space-y-1 pl-5">
+            {resume.reviewSuggestions.filter(item => typeof item === "string").map((item, index) => <li key={index}>{item}</li>)}
+          </ul>
+        </details>
+      )}
       {/* ── Header ── */}
       <header className="flex h-12 flex-shrink-0 items-center justify-between border-b border-border/40 bg-secondary/30 backdrop-blur-md px-2 shadow-sm sm:h-14 sm:px-3 md:h-[60px] md:px-4 lg:h-[68px] lg:px-5">
         <div className="flex min-w-0 items-center gap-1 sm:gap-2 md:gap-3">
