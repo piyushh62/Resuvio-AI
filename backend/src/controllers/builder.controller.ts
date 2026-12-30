@@ -1,3 +1,4 @@
+import { resumeInput } from '../models/resume-validation';
 import { Request, Response } from 'express';
 import { GeneratedResume, ResumeInputData } from '../models/generated-resume.model';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
@@ -45,12 +46,12 @@ export const generateResume = async (req: CustomRequest, res: Response): Promise
         }
         const userId = req.user.uid;
 
-        // TODO: Add robust validation for req.body against ResumeInputData structure
-        const inputData: ResumeInputData = req.body;
-        if (!inputData || !inputData.personalInfo || !inputData.experience || !inputData.education || !inputData.skills) {
-            res.status(400).json({ message: 'Bad Request: Missing essential resume input data (personalInfo, experience, education, skills)' });
+        const parsed = resumeInput.safeParse(req.body);
+        if (!parsed.success) {
+            res.status(400).json({ message: 'Invalid resume input. Check contact details and resume sections.' });
             return;
         }
+        const inputData = parsed.data;
 
         console.log(`[builder]: Starting resume generation for user: ${userId}`);
 

@@ -1,3 +1,4 @@
+import { parseAnalysis } from '../models/resume-validation';
 import { Request, Response } from 'express';
 
 interface ApiError extends Error {
@@ -9,13 +10,6 @@ interface ApiError extends Error {
     };
 }
 
-interface ResumeAnalysisResult {
-    skills?: string[];
-    experience?: string[];
-    education?: string[];
-    summary?: string;
-    // Add other properties as they become clear from AI response structure
-}
 // import admin from 'firebase-admin'; // Keep for FieldValue type
 import pdfParse from 'pdf-parse';
 import mammoth from 'mammoth';
@@ -165,25 +159,13 @@ export const analyzeResume = async (req: CustomRequest, res: Response): Promise<
 
         console.log(`[analyze]: Received raw response from Gemini for resume ${resumeId}.`);
 
-        // --- Parse Gemini Response --- (Robust parsing needed)
-        let analysisResult: ResumeAnalysisResult = {};
+        let analysisResult: ReturnType<typeof parseAnalysis>;
         try {
-            // Attempt to parse the text response as JSON
-            // Find the start and end of the JSON block if necessary
-            const jsonMatch = aiTextResponse.match(/\{.*\}/s);
-            if (jsonMatch && jsonMatch[0]) {
-                analysisResult = JSON.parse(jsonMatch[0]);
-                console.log(`[analyze]: Successfully parsed JSON from Gemini response for resume ${resumeId}.`);
-            } else {
-                throw new Error('Failed to parse AI analysis response as JSON.');
-            }
-
-            // TODO: Add validation for the structure of analysisResult (ensure required keys exist)
-
+            analysisResult = parseAnalysis(aiTextResponse);
         } catch {
             // Parser errors can include excerpts of private resume content.
             console.error('[analyze]: Error parsing Gemini response.');
-            res.status(500).json({ message: 'Failed to parse AI analysis response' });
+            res.status(502).json({ message: 'Invalid AI analysis response' });
             return;
         }
 
