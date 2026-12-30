@@ -11,7 +11,7 @@ export default defineConfig({
     globals: true,
     css: true,
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(import.meta.dirname, './src'),
     },
   },
 });

@@ -53,8 +53,8 @@
 
 | Category | Technologies |
 |----------|--------------|
-| **Frontend** | React 18, Vite 5, TypeScript 5, Tailwind CSS 3, shadcn/ui, React Router 6, TanStack Query 5, React Hook Form 7, Zod, Framer Motion, Lucide React |
-| **Backend** | Node.js 20, Express 5, TypeScript 5, Firebase Admin SDK, Google Generative AI, Multer, pdf-parse, Mammoth, Razorpay |
+| **Frontend** | React 18, Vite 8, TypeScript 5, Tailwind CSS 3, shadcn/ui, React Router 7, TanStack Query 5, React Hook Form 7, Framer Motion, Lucide React |
+| **Backend** | Node.js 22, Express 5, TypeScript 5, Firebase Admin SDK, Google Generative AI, Multer, pdf-parse, Mammoth, Razorpay |
 | **Database** | Cloud Firestore (NoSQL, real-time, auto-scaling) |
 | **Auth** | Firebase Authentication (client + admin SDK) |
 | **AI** | Google Gemini 2.5 Flash (configurable) |
@@ -80,7 +80,7 @@
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 20.x LTS
+- Node.js 22.13+
 - npm 10.x (or pnpm/yarn)
 - Firebase project
 - Google AI Studio API key
