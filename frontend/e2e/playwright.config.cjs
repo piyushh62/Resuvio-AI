@@ -19,7 +19,6 @@ module.exports = defineConfig({
       VITE_FIREBASE_API_KEY: 'test-only',
       VITE_FIREBASE_AUTH_DOMAIN: 'test.invalid',
       VITE_FIREBASE_PROJECT_ID: 'test',
-      VITE_FIREBASE_APP_ID: 'test',
       VITE_API_BASE_URL: baseURL,
     },
   },
