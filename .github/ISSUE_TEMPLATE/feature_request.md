@@ -1,38 +1,18 @@
 ---
-name: Feature Request
-about: Suggest an idea for this project
-title: '[FEATURE] '
-labels: ['enhancement', 'needs-triage']
-assignees: ['piyushh62']
+name: Feature request
+about: Propose a change to a resume or job application workflow
+title: "[Feature] "
+labels: ["enhancement"]
 ---
 
-## 💡 Problem Statement
-A clear and concise description of what the problem is. Ex: "I'm always frustrated when..."
+## What are you trying to do?
 
-## 🎯 Proposed Solution
-A clear and concise description of what you want to happen.
+Describe the task, who needs it and where the current workflow gets in the way. Use fictional examples.
 
-## 🔄 Alternative Solutions
-A clear and concise description of any alternative solutions or features you've considered.
+## What would help?
 
-## 📋 Acceptance Criteria
-- [ ] Criterion 1
-- [ ] Criterion 2
-- [ ] Criterion 3
+Describe a small change and any workarounds you have tried.
 
-## 🎨 Design / Mockups (Optional)
-If applicable, add mockups, wireframes, or design references.
+## How would we know it works?
 
-## 📊 Priority
-- [ ] Low - Nice to have
-- [ ] Medium - Should have
-- [ ] High - Must have
-- [ ] Critical - Blocking release
-
-## 🏷️ Labels (Maintainers will add)
-- `frontend` / `backend` / `fullstack`
-- `ai` / `auth` / `payments` / `ui` / `docs`
-- `good-first-issue` / `help-wanted`
-
-## 📝 Additional Context
-Add any other context, screenshots, or references here.
+Give one example with the starting point, action and expected result. Redact any screenshots before uploading.

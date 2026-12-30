@@ -1,36 +1,18 @@
 ---
-name: Documentation Issue
-about: Report missing, incorrect, or unclear documentation
-title: '[DOCS] '
-labels: ['documentation', 'needs-triage']
-assignees: ['piyushh62']
+name: Documentation issue
+about: Report an unclear instruction, broken link or missing example
+title: "[Docs] "
+labels: ["documentation"]
 ---
 
-## 📄 Documentation Location
-**File/Page:** [e.g., `docs/getting-started.md`, `/dashboard/builder`, API reference]
-**Section:** [e.g., "Environment Variables", "API Authentication", "Deployment"]
+## Page and section
 
-## ❌ Current State
-What is currently documented (or missing):
-- [ ] Missing entirely
-- [ ] Incorrect/outdated
-- [ ] Unclear/confusing
-- [ ] Incomplete
-- [ ] Wrong code examples
+Link to the instructions or heading.
 
-## ✅ Expected Improvement
-What should the documentation say or include:
+## What went wrong?
 
-## 💡 Suggested Changes
-Specific suggestions for improvement:
-- Add code example for...
-- Clarify step about...
-- Update screenshot for...
-- Add troubleshooting for...
+Include the command you tried, your OS and Node.js version if relevant. Remove credentials and personal data.
 
-## 🔗 Related Issues/PRs
-Link any related issues or pull requests.
+## What would make it clearer?
 
-## 📋 Checklist
-- [ ] I have checked the latest version of the docs
-- [ ] This is not a duplicate of an existing docs issue
+Suggest a correction or describe the result you expected.
