@@ -61,6 +61,8 @@ export const exportResume = async (req: CustomRequest, res: Response): Promise<v
                     void (isAllowedResource(request.url()) ? request.continue() : request.abort());
                 });
                 await page.setContent(html, { waitUntil: 'load', timeout: 15_000 });
+                // Web fonts start loading after 'load'. Without them the text can print blank.
+                await page.waitForNetworkIdle({ idleTime: 500, timeout: 10_000 });
                 pdfBuffer = await page.pdf({
                     format: 'A4',
                     printBackground: true,
