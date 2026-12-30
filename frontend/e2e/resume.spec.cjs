@@ -245,6 +245,12 @@ test('manual document title survives name changes', async ({ page }) => {
   await title.fill('Frontend CV');
   await page.getByLabel('Full Name', { exact: true }).fill('Alex Example');
   await expect(title).toHaveValue('Frontend CV');
+  await page.route('**/api/builder/export', route => route.fulfill({
+    status: 503, headers: { 'Retry-After': '5' }, json: { message: 'PDF renderer busy' },
+  }));
+  await page.getByRole('button', { name: 'Save as PDF' }).click();
+  await expect(page.getByText('PDF export is busy. Try again in 5 seconds.').first()).toBeVisible();
+  await expect(title).toHaveValue('Frontend CV');
 });
 
 test('mobile profile and persistent appearance settings', async ({ page }, testInfo) => {
@@ -267,6 +273,7 @@ test('mobile profile and persistent appearance settings', async ({ page }, testI
     await page.screenshot({ path: testInfo.outputPath(name.replace(' ', '-') + '.png'), animations: 'disabled' });
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    await expect(account).toBeFocused();
   }
   await page.reload();
   await expect(account).toBeVisible();

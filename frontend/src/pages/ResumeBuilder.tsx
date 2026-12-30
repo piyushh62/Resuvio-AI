@@ -444,6 +444,13 @@ const ResumeBuilder = () => {
 
       toast.success(`${format.toUpperCase()} downloaded successfully!`);
     } catch (e) {
+      if (format === 'pdf' && isAxiosError(e) && e.response?.status === 503) {
+        const wait = Number(e.response.headers['retry-after']);
+        toast.error(Number.isInteger(wait) && wait > 0
+          ? `PDF export is busy. Try again in ${wait} seconds.`
+          : 'PDF export is temporarily unavailable. Try again shortly.');
+        return;
+      }
       toast.error(isAxiosError(e) && e.response?.status === 429
         ? "PDF download limit reached. Check your monthly usage or try again later."
         : `Failed to generate ${format.toUpperCase()}.`);
