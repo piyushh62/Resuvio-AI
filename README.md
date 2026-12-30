@@ -11,7 +11,7 @@ Compare a resume with a job description, tailor the draft and export a PDF. Run 
 
 ## Try it in a minute
 
-1. Open the [keyword checker](https://resuvio-ai.vercel.app/) and choose **Try an example**. Compare the terms found in the sample resume with the ones missing. No account is needed for this step.
+1. Open the [keyword checker](https://resuvio-ai.vercel.app/) and choose **Try an example**. Select **react** to see the matching lines in both texts, then **node.js** to inspect a missing term. No account is needed for this step.
 2. Sign in and choose **Build New Resume**. Start from scratch or bring in an existing resume. Edit the draft alongside the preview.
 3. Choose **Save as PDF**. Check the exported text and layout before sending it to an employer.
 
