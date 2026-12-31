@@ -1,4 +1,5 @@
-import { apiLimit, processingLimit } from '../middleware/rateLimit';
+import { draft } from '../controllers/draft.controller';
+import { apiLimit, processingLimit, verificationLimit } from '../middleware/rateLimit';
 import { checkCredits } from '../middleware/credit.middleware';
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.middleware';
@@ -20,6 +21,8 @@ import {
 import { exportResume } from '../controllers/export.controller';
 
 const router = Router();
+
+router.post('/draft', verificationLimit, authenticateToken, processingLimit, draft);
 
 // GET /api/builder/generated - Get list of generated resumes for the user
 router.get(

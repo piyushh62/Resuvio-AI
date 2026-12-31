@@ -5,7 +5,6 @@ import {
     Document,
     Packer,
     Paragraph,
-    TextRun,
     HeadingLevel,
     AlignmentType
 } from 'docx';
@@ -74,7 +73,7 @@ export const exportResume = async (req: CustomRequest, res: Response): Promise<v
                     // Web fonts start loading after 'load'. Without them the text can print blank.
                     await page.waitForNetworkIdle({ idleTime: 500, timeout: 10_000 });
                     pdfBuffer = await page.pdf({
-                        format: 'A4',
+                        format: req.body.paper === 'Letter' ? 'Letter' : 'A4',
                         printBackground: true,
                         margin: { top: '0', right: '0', bottom: '0', left: '0' }
                     });
@@ -97,112 +96,38 @@ export const exportResume = async (req: CustomRequest, res: Response): Promise<v
 
             console.log(`[export]: Generating DOCX for ${req.user.uid}`);
             
-            // Extract personal info
             const personal = workspaceData.personal || {};
-            const contactText = [personal.email, personal.phone, personal.location]
-                .filter(Boolean)
-                .join(' | ');
-
-            // Create document
-            const doc = new Document({
-                sections: [
-                    {
-                        properties: {},
-                        children: [
-                            new Paragraph({
-                                text: personal.name || 'Name',
-                                heading: HeadingLevel.HEADING_1,
-                                alignment: AlignmentType.CENTER,
-                            }),
-                            new Paragraph({
-                                text: personal.headline || '',
-                                alignment: AlignmentType.CENTER,
-                                spacing: { after: 200 }
-                            }),
-                            new Paragraph({
-                                text: contactText,
-                                alignment: AlignmentType.CENTER,
-                                spacing: { after: 400 }
-                            }),
-                            
-                            ...(workspaceData.summary ? [
-                                new Paragraph({
-                                    text: "Professional Summary",
-                                    heading: HeadingLevel.HEADING_2,
-                                    spacing: { before: 200, after: 100 }
-                                }),
-                                new Paragraph({
-                                    text: workspaceData.summary,
-                                    spacing: { after: 200 }
-                                })
-                            ] : []),
-                            
-                            ...(workspaceData.experience && workspaceData.experience.length > 0 ? [
-                                new Paragraph({
-                                    text: "Experience",
-                                    heading: HeadingLevel.HEADING_2,
-                                    spacing: { before: 200, after: 100 }
-                                }),
-                                ...workspaceData.experience.flatMap((exp: any) => [
-                                    new Paragraph({
-                                        children: [
-                                            new TextRun({ text: exp.jobTitle, bold: true }),
-                                            new TextRun({ text: ` at ${exp.company}` }),
-                                        ],
-                                        spacing: { before: 100 }
-                                    }),
-                                    new Paragraph({
-                                        children: [
-                                            new TextRun({ text: `${exp.dates} | ${exp.location}`, italics: true })
-                                        ]
-                                    }),
-                                    new Paragraph({
-                                        text: exp.description,
-                                        spacing: { after: 100 }
-                                    })
-                                ])
-                            ] : []),
-
-                            ...(workspaceData.education && workspaceData.education.length > 0 ? [
-                                new Paragraph({
-                                    text: "Education",
-                                    heading: HeadingLevel.HEADING_2,
-                                    spacing: { before: 200, after: 100 }
-                                }),
-                                ...workspaceData.education.flatMap((edu: any) => [
-                                    new Paragraph({
-                                        children: [
-                                            new TextRun({ text: edu.degree, bold: true }),
-                                            new TextRun({ text: ` - ${edu.institution}` }),
-                                        ],
-                                        spacing: { before: 100 }
-                                    }),
-                                    new Paragraph({
-                                        children: [
-                                            new TextRun({ text: edu.dates, italics: true })
-                                        ],
-                                        spacing: { after: 100 }
-                                    })
-                                ])
-                            ] : []),
-                            
-                            ...(workspaceData.skills && workspaceData.skills.length > 0 ? [
-                                new Paragraph({
-                                    text: "Skills",
-                                    heading: HeadingLevel.HEADING_2,
-                                    spacing: { before: 200, after: 100 }
-                                }),
-                                ...workspaceData.skills.map((skill: any) => new Paragraph({
-                                    children: [
-                                        new TextRun({ text: `${skill.category}: `, bold: true }),
-                                        new TextRun({ text: skill.items }),
-                                    ]
-                                }))
-                            ] : [])
-                        ],
-                    },
-                ],
-            });
+            const join = (...parts: unknown[]) => parts.filter(v => typeof v === 'string' && v.trim()).join(' | ');
+            const children: Paragraph[] = [];
+            if (personal.name) children.push(new Paragraph({
+                text: personal.name, heading: HeadingLevel.HEADING_1, alignment: AlignmentType.CENTER,
+            }));
+            const line = (text: string) => {
+                if (text) for (const part of text.split('\n').filter(Boolean)) children.push(new Paragraph(part));
+            };
+            line(personal.headline);
+            line(join(personal.email, personal.phone, personal.location, ...(personal.links || [])));
+            const sections: Record<string, [string, string[]]> = {
+                summary: ['Summary', [workspaceData.summary]],
+                experience: ['Experience', (workspaceData.experience || []).flatMap((e: Record<string, string>) =>
+                    [join(e.jobTitle, e.company), join(e.dates, e.location, e.employmentType), e.description])],
+                education: ['Education', (workspaceData.education || []).flatMap((e: Record<string, string>) =>
+                    [join(e.degree, e.institution), join(e.dates, e.gpa, e.honors), e.description])],
+                skills: ['Skills', (workspaceData.skills || []).map((e: Record<string, string>) => join(e.category, e.items))],
+                projects: ['Projects', (workspaceData.projects || []).flatMap((e: Record<string, string>) =>
+                    [join(e.name, e.role, e.technologies, e.link), e.description])],
+                certifications: ['Certifications', (workspaceData.certifications || []).map((e: Record<string, string>) =>
+                    join(e.name, e.issuer, e.date))],
+            };
+            for (const id of workspaceData.sections || Object.keys(sections)) {
+                const extra = workspaceData.extras?.[id];
+                const [title, lines] = sections[id] ?? [extra?.title, [extra?.content]];
+                if (!title || !lines.some(Boolean)) continue;
+                children.push(new Paragraph({ text: title, heading: HeadingLevel.HEADING_2 }));
+                lines.forEach(line);
+            }
+            const size = req.body.paper === 'Letter' ? { width: 12240, height: 15840 } : { width: 11906, height: 16838 };
+            const doc = new Document({ sections: [{ properties: { page: { size } }, children }] });
 
             const docxBuffer = await Packer.toBuffer(doc);
 

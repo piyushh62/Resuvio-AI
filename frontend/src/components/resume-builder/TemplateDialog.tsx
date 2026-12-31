@@ -10,6 +10,7 @@ import { templates } from "./constants";
 import type { TemplateId } from "./types";
 
 interface TemplateDialogProps {
+  start?: React.ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   selectedTemplate: TemplateId;
@@ -105,15 +106,18 @@ const TemplateDialog = ({
   selectedTemplate,
   accent,
   onSelect,
+  start,
 }: TemplateDialogProps) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="mx-auto max-w-[95vw] overflow-hidden p-3 sm:max-w-md md:max-w-xl lg:max-w-2xl sm:p-4 md:p-5 bg-card">
+    <DialogContent className="mx-auto max-w-[95vw] max-h-[94dvh] overflow-y-auto p-3 sm:max-w-md md:max-w-xl lg:max-w-2xl sm:p-4 md:p-5 bg-card">
       <DialogHeader className="mb-2 sm:mb-3">
-        <DialogTitle className="text-sm sm:text-base md:text-lg text-foreground">Choose a template</DialogTitle>
+        <DialogTitle className="text-sm sm:text-base md:text-lg text-foreground">{start ? "Build your resume" : "Choose a template"}</DialogTitle>
         <DialogDescription className="text-[11px] text-muted-foreground sm:text-xs">
           You can change the template at any time.
         </DialogDescription>
       </DialogHeader>
+      {start}
+      {start && <h3 className="font-semibold">Choose a template</h3>}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3 md:gap-4">
         {templates.map((template) => (
           <button
