@@ -10,6 +10,8 @@ const options = {
 } as const;
 
 export const apiLimit = rateLimit({ ...options, limit: 120 });
+// Bound token verification separately from the per-user processing quota.
+export const verificationLimit = rateLimit({ ...options, limit: 120 });
 export const authLimit = rateLimit({ ...options, limit: 10 });
 export const anonymousLimit = rateLimit({ ...options, limit: 20 });
 export const processingLimit = rateLimit({
