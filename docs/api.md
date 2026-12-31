@@ -160,6 +160,18 @@ There is no server password login route.
 
 ### Resumes
 
+#### Saved analysis jobs
+
+Choose a new UUID for each intentional analysis. Keep the same key for retries and reloads. The URL key is scoped to the verified Firebase account. All endpoints below require a Bearer token.
+
+1. For a new file, send multipart fields `resumeFile` (PDF or DOCX up to 10 MiB) and `analysisKey` to `POST /api/resumes/upload`. The parsed upload and job are saved together. Repeating the key retrieves the same upload ID. If the upload never reached the server, the browser needs the file again.
+2. Send `POST /api/resumes/jobs/:key` with `{"source":{"kind":"upload","id":"…"}}` or `{"source":{"kind":"workspace","id":"…"}}`. For a job that already has a source, the body can be empty. A duplicate request while the first call runs returns 202.
+3. Read `GET /api/resumes/jobs/:key` to reopen or poll. States are `uploaded`, `analyzing`, `saving`, `failed`, `cancelled` and `complete`. Only completed jobs expose the result. Retrying a staged result repeats the save without calling Gemini. An abandoned analysis can be retried after three minutes.
+4. `DELETE /api/resumes/jobs/:key` cancels uncommitted work. An external inference already in progress may still finish. Its late response cannot consume a credit. If the commit won the race, the response contains the completed analysis.
+5. `POST /api/resumes/jobs/:key/copy` creates or reopens a separate Builder review draft. Workspace fields are copied. Uploads retain the extracted text in the summary for manual organization. Suggestions stay outside the printable content.
+
+Firestore stores state under `users/{uid}/analysisJobs/{key}`. Restrict client access to these server-managed records and credits. The server checks ownership and content before committing the analysis, completed job and usage increment in one transaction. Keep the source unchanged during review. Apply a retention policy for job data consistent with account deletion before broad rollout.
+
 #### POST /api/resumes/upload
 Upload and parse a resume file (PDF or DOCX).
 
@@ -730,7 +742,7 @@ Each successful operation counts once against its feature. Routes below are rela
 
 | Feature | Routes | Seeker | Hustler | Closer |
 | --- | --- | ---: | ---: | ---: |
-| resumeAnalysis | POST /resumes/:resumeId/analyze and /builder/workspace/:resumeId/analyze | 3 | Unlimited | Unlimited |
+| resumeAnalysis | POST /resumes/jobs/:key, /resumes/:resumeId/analyze and /builder/workspace/:resumeId/analyze | 3 | Unlimited | Unlimited |
 | jobMatch | POST /match/resume-job | 3 | 20 | Unlimited |
 | coverLetter | POST /cover-letter/generate | 2 | 10 | Unlimited |
 | aiAssist | POST /builder/assist and /builder/generate | 5 | 50 | Unlimited |

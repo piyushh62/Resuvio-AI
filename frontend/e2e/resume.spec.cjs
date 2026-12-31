@@ -324,3 +324,108 @@ for (const signedIn of [false, true]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('one selection starts analysis, retry keeps the upload and refresh reopens for free', async ({ page }, testInfo) => {
+  let uploads = 0;
+  const attempts = [];
+  const analysis = {
+    overallScore: 78, categoryScores: { formatting: 80, content: 80, keywords: 70, impact: 82 },
+    strengths: ['Clear React experience'], suggestions: ['Clarify the dashboard scope'],
+    analysisTimestamp: '2026-12-30T09:00:00Z',
+  };
+  await page.route('**/api/resumes/upload', route => {
+    uploads++;
+    return route.fulfill({ json: { resumeId: 'example' } });
+  });
+  await page.route('**/api/resumes/jobs/**', route => {
+    const request = route.request();
+    if (request.url().endsWith('/copy')) return route.fulfill({ json: { resumeId: 'copy' } });
+    if (request.method() === 'POST') {
+      attempts.push(request.url());
+      if (attempts.length === 1) return route.fulfill({ status: 502, json: { message: 'Analysis interrupted' } });
+    }
+    return route.fulfill({ json: { state: 'complete', analysis } });
+  });
+  await page.route('**/api/builder/workspace/copy', route => route.fulfill({ json: {
+    workspaceData: { title: 'Review copy', summary: 'Built a dashboard', reviewSuggestions: analysis.suggestions },
+  } }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, password);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/dashboard/analyze');
+  await expect(page.getByText(/One credit per successful analysis/)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('Analysis-start.png'), animations: 'disabled' });
+  const file = page.locator('input[type=file]');
+  await file.setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('test') });
+  await expect(page.getByRole('alert')).toContainText('non-empty PDF');
+  expect(uploads).toBe(0);
+  await file.setInputFiles({ name: 'example.pdf', mimeType: 'application/pdf', buffer: Buffer.from('synthetic') });
+  await page.getByRole('button', { name: 'Retry this step' }).click();
+  await expect(page.getByText('Clear React experience')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Clear React experience')).toBeVisible();
+  expect(uploads).toBe(1);
+  expect(attempts).toEqual([attempts[0], attempts[0]]);
+  await page.screenshot({ path: testInfo.outputPath('Analysis-result.png'), animations: 'disabled' });
+  await page.getByRole('button', { name: 'Apply improvements in a copy' }).click();
+  await expect(page).toHaveURL(/builder\?id=copy/);
+  await expect(page.getByText('Clarify the dashboard scope')).toBeVisible();
+});
+
+test('saved draft selection starts a single cancellable job and does not upload', async ({ page }) => {
+  const methods = [];
+  await page.route('**/api/builder/workspaces', route => route.fulfill({ json: { workspaces: [{ id: 'example', title: 'Example draft' }] } }));
+  await page.route('**/api/resumes/jobs/**', route => {
+    const method = route.request().method();
+    methods.push(method);
+    return route.fulfill({ json: { state: method === 'DELETE' ? 'cancelled' : 'analyzing' } });
+  });
+  await login(page, password);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/dashboard/analyze');
+  await page.getByLabel('Saved resume', { exact: true }).selectOption('0');
+  await expect(page.getByText('Analysis in progress…')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByText('Cancelled. No analysis credit used.')).toBeVisible();
+  expect(methods.filter(m => m === 'POST')).toHaveLength(1);
+  expect(methods).toContain('DELETE');
+});
+
+test('drop a DOCX and reload a pending job without starting it again', async ({ page }) => {
+  let starts = 0;
+  let uploads = 0;
+  let key;
+  await page.route('**/api/resumes/upload', route => {
+    uploads++;
+    return route.fulfill({ json: { resumeId: 'fixture' } });
+  });
+  await page.route('**/api/resumes/jobs/**', route => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      starts++;
+      key = request.url();
+      return route.fulfill({ status: 202, json: { state: 'analyzing' } });
+    }
+    expect(request.url()).toBe(key);
+    return route.fulfill({ json: { state: 'complete', analysis: {
+      overallScore: 73, categoryScores: { formatting: 70, impact: 70, keywords: 75, content: 77 },
+      strengths: ['Specific examples'], suggestions: ['Group related tools'],
+    } } });
+  });
+  await login(page, password);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/dashboard/analyze');
+  const transfer = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(['synthetic'], 'example.docx', {
+      type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    }));
+    return data;
+  });
+  await page.getByText('Drop a resume or choose a file').dispatchEvent('drop', { dataTransfer: transfer });
+  await expect(page.getByText('Analysis in progress…')).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Specific examples')).toBeVisible();
+  expect(starts).toBe(1);
+  expect(uploads).toBe(1);
+});
