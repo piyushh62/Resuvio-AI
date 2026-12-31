@@ -141,3 +141,17 @@ it('rejects a stale analysis if the user edited the draft during inference', asy
     expect(records.get(original)?.analysis).toBeUndefined();
     expect(records.has(budget)).toBe(false);
 });
+
+it('shares an IP ceiling across starting and copying jobs before authentication', async () => {
+    const isolated = express();
+    isolated.set('trust proxy', 'loopback');
+    isolated.use('/resumes', resumes);
+    const send = (suffix: string) => request(isolated).post('/resumes/jobs/invalid' + suffix)
+        .set('X-Forwarded-For', '192.0.2.37');
+    for (let i = 0; i < 120; i++) {
+        await send(i % 2 ? '/copy' : '').set('Authorization', 'Bearer account-' + i).expect(400);
+    }
+    await send('').expect(429);
+    await send('/copy').expect(429);
+    expect(mockAI).not.toHaveBeenCalled();
+}, 15000);

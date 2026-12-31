@@ -1,4 +1,4 @@
-import { apiLimit, processingLimit } from '../middleware/rateLimit';
+import { apiLimit, processingLimit, verificationLimit } from '../middleware/rateLimit';
 import { checkCredits } from '../middleware/credit.middleware';
 import { Router } from 'express';
 import { authenticateToken } from '../middleware/auth.middleware';
@@ -12,8 +12,8 @@ const router = Router();
 
 router.get('/jobs/:key', apiLimit, authenticateToken, analysisJob);
 router.delete('/jobs/:key', apiLimit, authenticateToken, analysisJob);
-router.post('/jobs/:key', authenticateToken, processingLimit, analysisJob);
-router.post('/jobs/:key/copy', authenticateToken, processingLimit, analysisJob);
+router.post('/jobs/:key', verificationLimit, authenticateToken, processingLimit, analysisJob);
+router.post('/jobs/:key/copy', verificationLimit, authenticateToken, processingLimit, analysisJob);
 
 // GET /api/resumes - Get list of uploaded resumes for the user
 router.get(
