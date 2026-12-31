@@ -105,23 +105,20 @@ req.user = {
 
 ## Rate Limiting
 
-| Endpoint Category | Limit |
-|-------------------|-------|
-| Authentication | 10 req/min |
-| Resume Upload | 5 req/min |
-| AI Analysis | 10 req/min |
-| Job Matching | 10 req/min |
-| Cover Letter | 10 req/min |
-| Resume Builder | 30 req/min |
-| Public (tips) | 30 req/min |
-| General API | 100 req/min |
+| Request group | Budget per API process |
+| --- | --- |
+| Signup | 10 per minute per IP |
+| Missing or invalid credentials on protected routes | 20 failures per minute per IP |
+| Processing routes, including uploads, analysis, matching and PDF rendering | 20 per minute shared across routes per verified Firebase UID |
+| General API routes, including tips | 120 per minute per IP |
 
-Rate limit headers:
-```http
-X-RateLimit-Limit: 100
-X-RateLimit-Remaining: 95
-X-RateLimit-Reset: 1699999999
-```
+Read the draft-7 `RateLimit` header and follow `Retry-After` on HTTP 429.
+These short-lived counters are independent of monthly usage limits.
+The IP groups use Express's client address. Check the proxy configuration before relying on per-IP isolation behind a load balancer.
+
+Only one HTML-to-PDF render runs at once per API process. A competing render returns HTTP 503 with `Retry-After: 5`. Wait before retrying. Failed renders do not consume a download.
+
+Uploaded resume and workspace analyses expose `analysisTimestamp` as an ISO 8601 UTC string, or null when no valid time is available.
 
 ---
 
@@ -155,17 +152,9 @@ Register a new user.
 }
 ```
 
-#### POST /api/auth/login
-Login is handled client-side via Firebase SDK. This endpoint returns 501.
-
-**Response (501):**
-```json
-{
-  "success": false,
-  "error": "Login is handled client-side via Firebase SDK",
-  "code": "NOT_IMPLEMENTED"
-}
-```
+#### Sign in
+Use the Firebase client SDK and send its ID token as a Bearer token on protected requests.
+There is no server password login route.
 
 ---
 

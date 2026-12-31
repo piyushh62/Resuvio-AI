@@ -167,7 +167,7 @@ Frontend calls include `/api/...` paths:
 - `POST /api/payments/verify` — Verify payment signature
 - `GET /api/payments/status` — Get current subscription status
 - `POST /api/auth/signup`
-- `POST /api/auth/login` is a 501 placeholder; login is handled client-side.
+- Login is handled client-side by Firebase. There is no server password login route.
 
 ## Common pitfalls
 

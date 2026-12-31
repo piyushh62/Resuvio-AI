@@ -1,5 +1,6 @@
 import { parseAnalysis } from '../models/resume-validation';
 import { Request, Response } from 'express';
+import { analysisTime } from '../models/analysisTime';
 
 interface ApiError extends Error {
     code?: string;
@@ -177,10 +178,10 @@ export const analyzeResume = async (req: CustomRequest, res: Response): Promise<
             }
         };
         // Use resumeRef obtained earlier
-        await resumeRef.update(analysisUpdateData);
+        const saved = await resumeRef.update(analysisUpdateData);
         console.log(`[analyze]: Analysis results updated in Firestore for resume: ${resumeId}`);
 
-        res.status(200).json({ message: 'Resume analyzed successfully', analysis: analysisUpdateData.analysis });
+        res.status(200).json({ message: 'Resume analyzed successfully', analysis: { ...analysisResult, analysisTimestamp: analysisTime(saved.writeTime) } });
 
     } catch (error: unknown) {
         if (error instanceof Error) {
@@ -225,7 +226,7 @@ export const getUploadedResumes = async (req: CustomRequest, res: Response): Pro
                 originalFilename: data.originalFilename,
                 uploadTimestamp: data.uploadTimestamp,
                 overallScore: data.analysis?.overallScore, // Include score if available
-                analysisTimestamp: data.analysis?.analysisTimestamp
+                analysisTimestamp: analysisTime(data.analysis?.analysisTimestamp)
             };
         }).sort((a, b) => (b.uploadTimestamp?.seconds || 0) - (a.uploadTimestamp?.seconds || 0));
 
@@ -274,7 +275,12 @@ export const getResumeById = async (req: CustomRequest, res: Response): Promise<
             return;
         }
 
-        res.status(200).json({ resume: { id: resumeDoc.id, ...resumeData } });
+        res.status(200).json({ resume: { id: resumeDoc.id, ...resumeData,
+            analysis: resumeData.analysis && {
+                ...resumeData.analysis,
+                analysisTimestamp: analysisTime(resumeData.analysis.analysisTimestamp),
+            },
+        } });
     } catch (error: unknown) {
         if (error instanceof Error) {
             console.error('[getResumeById]: Error fetching resume.');

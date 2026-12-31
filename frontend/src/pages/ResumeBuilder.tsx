@@ -35,6 +35,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -443,6 +444,13 @@ const ResumeBuilder = () => {
 
       toast.success(`${format.toUpperCase()} downloaded successfully!`);
     } catch (e) {
+      if (format === 'pdf' && isAxiosError(e) && e.response?.status === 503) {
+        const wait = Number(e.response.headers['retry-after']);
+        toast.error(Number.isInteger(wait) && wait > 0
+          ? `PDF export is busy. Try again in ${wait} seconds.`
+          : 'PDF export is temporarily unavailable. Try again shortly.');
+        return;
+      }
       toast.error(isAxiosError(e) && e.response?.status === 429
         ? "PDF download limit reached. Check your monthly usage or try again later."
         : `Failed to generate ${format.toUpperCase()}.`);
@@ -915,10 +923,13 @@ const ResumeBuilder = () => {
           </Button>
           <div className="hidden h-5 border-l border-border/50 sm:block" />
           <Input
+            aria-label="Document title"
             value={resume.title}
-            onChange={(e) =>
-              updateResume((draft) => { draft.title = e.target.value; return draft; })
-            }
+            onChange={(e) => {
+              const title = e.target.value;
+              setTitleManuallyEdited(true);
+              updateResume((draft) => { draft.title = title; return draft; });
+            }}
             className="h-8 w-24 border-0 bg-transparent px-1 text-sm font-bold shadow-none focus-visible:ring-1 focus-visible:ring-violet-500 sm:w-36 sm:text-sm md:w-48 lg:w-64 lg:text-base font-heading"
           />
         </div>
@@ -1405,12 +1416,12 @@ const ResumeBuilder = () => {
                   Let's build your resume
                 </DialogTitle>
               </DialogHeader>
-              <p
+              <DialogDescription
                 className="mx-auto max-w-sm text-center text-muted-foreground"
                 style={{ fontSize: "clamp(0.75rem,2.5vw,0.95rem)", lineHeight: 1.5 }}
               >
                 Start fresh with a blank editor, or upload an existing resume and let AI fill it in for you.
-              </p>
+              </DialogDescription>
             </div>
             <div className="flex flex-col gap-[clamp(0.5rem,2vw,0.75rem)]">
               <button

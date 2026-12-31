@@ -32,6 +32,7 @@ if (proxyHops > 0) app.set('trust proxy', proxyHops);
 // Middleware
 app.use(cors({
     origin: allowedOrigins(process.env.FRONTEND_URL, process.env.ADDITIONAL_FRONTEND_ORIGINS),
+    exposedHeaders: ['Retry-After'],
     credentials: true, // Optional: If you need to send cookies or authorization headers
 }));
 app.use(express.json({ limit: '2mb' })); // Parse JSON request bodies (increased limit for large HTML payloads)

@@ -11,8 +11,8 @@ const router = Router();
 // POST /api/match/resume-job - Compare a resume (file or text) to a job description
 router.post(
     '/resume-job',
-    processingLimit,
     authenticateToken, // Ensure user is authenticated
+    processingLimit,
     upload.single('resumeFile'), // Handle single file upload named 'resumeFile'
     checkCredits('jobMatch'),
     matchResumeToJob // Use the controller function

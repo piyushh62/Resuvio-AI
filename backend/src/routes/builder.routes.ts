@@ -32,8 +32,8 @@ router.get(
 // POST /api/builder/generate - Generate a resume based on input data
 router.post(
     '/generate',
-    processingLimit,
     authenticateToken, // Ensure user is authenticated
+    processingLimit,
     checkCredits('aiAssist'),
     generateResume // Use the controller function
 );
@@ -65,8 +65,8 @@ router.get(
 // POST /api/builder/assist - Improve one resume field with AI
 router.post(
     '/assist',
-    processingLimit,
     authenticateToken,
+    processingLimit,
     checkCredits('aiAssist'),
     aiAssistResumeField
 );
@@ -74,8 +74,8 @@ router.post(
 // POST /api/builder/parse-upload - Parse PDF/DOCX and prefill workspace data
 router.post(
     '/parse-upload',
-    processingLimit,
     authenticateToken,
+    processingLimit,
     upload.single('resumeFile'),
     parseResumeUploadForWorkspace
 );
@@ -83,16 +83,16 @@ router.post(
 // POST /api/builder/parse-text - Parse raw text and prefill workspace data
 router.post(
     '/parse-text',
-    processingLimit,
     authenticateToken,
+    processingLimit,
     parseResumeTextForWorkspace
 );
 
 // GET /api/builder/download/:generatedResumeId - Download a generated resume as PDF
 router.get(
     '/download/:generatedResumeId',
-    processingLimit,
     authenticateToken, // Ensure user is authenticated
+    processingLimit,
     (req, res, next) => req.method === 'HEAD' ? next() : checkCredits('pdfDownload')(req, res, next),
     downloadGeneratedResume // Use the download controller function
 );
@@ -108,16 +108,16 @@ router.delete(
 // POST /api/builder/workspace/:resumeId/duplicate - Duplicate a resume workspace
 router.post(
     '/workspace/:resumeId/duplicate',
-    processingLimit,
     authenticateToken,
+    processingLimit,
     duplicateWorkspaceResume
 );
 
 // POST /api/builder/export - Export a resume workspace as PDF or DOCX
 router.post(
     '/export',
-    processingLimit,
     authenticateToken,
+    processingLimit,
     (req, res, next) => req.body?.format === 'pdf' ? checkCredits('pdfDownload')(req, res, next) : next(),
     exportResume
 );
@@ -125,8 +125,8 @@ router.post(
 // POST /api/builder/workspace/:resumeId/analyze - Analyze a workspace ATS score
 router.post(
     '/workspace/:resumeId/analyze',
-    processingLimit,
     authenticateToken,
+    processingLimit,
     checkCredits('resumeAnalysis'),
     analyzeWorkspaceResume
 );

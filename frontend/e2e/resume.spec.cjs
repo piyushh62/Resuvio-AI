@@ -62,6 +62,9 @@ test.beforeEach(async ({ page }) => {
         usage: { pdfDownload: { label: 'PDF Downloads', used: 2, limit: 3, remaining: 1 } },
       } });
     }
+    if (pathname === '/api/builder/workspaces') return route.fulfill({ json: { workspaces: [] } });
+    if (pathname === '/api/cover-letter') return route.fulfill({ json: { coverLetters: [] } });
+    if (pathname === '/api/tips') return route.fulfill({ json: { tips: [] } });
     if (pathname === '/api/resumes') return route.fulfill({ json: { resumes: [] } });
     if (pathname === '/api/builder/generated') return route.fulfill({ json: { generatedResumes: [] } });
     if (pathname === '/api/activity/recent') return route.fulfill({ json: [] });
@@ -227,3 +230,97 @@ test('compare a keyword in context and clear stale excerpts on edit', async ({ p
   await compare.getByRole('button', { name: 'Clear both' }).click();
   await expect(context).toHaveCount(0);
 });
+
+test('manual document title survives name changes', async ({ page }) => {
+  await login(page, password);
+  await page.getByRole('link', { name: /Build New Resume/ }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toHaveAccessibleDescription(/change the template/);
+  await dialog.getByRole('button').first().click();
+  await expect(dialog).toHaveAccessibleDescription(/Start fresh/);
+  await page.getByText('Start from scratch').click();
+  const title = page.getByLabel('Document title');
+  await page.getByLabel('Full Name', { exact: true }).fill('Alex');
+  await expect(title).toHaveValue('Alex');
+  await title.fill('Frontend CV');
+  await page.getByLabel('Full Name', { exact: true }).fill('Alex Example');
+  await expect(title).toHaveValue('Frontend CV');
+  await page.route('**/api/builder/export', route => route.fulfill({
+    status: 503, headers: { 'Retry-After': '5' }, json: { message: 'PDF renderer busy' },
+  }));
+  await page.getByRole('button', { name: 'Save as PDF' }).click();
+  await expect(page.getByText('PDF export is busy. Try again in 5 seconds.').first()).toBeVisible();
+  await expect(title).toHaveValue('Frontend CV');
+});
+
+test('mobile profile and persistent appearance settings', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await login(page, password);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  const account = page.getByRole('button', { name: 'Account menu' });
+  const dialog = page.getByRole('dialog');
+  for (const name of ['My Profile', 'Settings']) {
+    await account.click();
+    await page.getByRole('menuitem', { name }).click();
+    await expect(dialog).toHaveAccessibleName(name);
+    if (name === 'My Profile') await expect(dialog).toContainText(email);
+    else {
+      await dialog.getByRole('button', { name: 'Switch to dark mode' }).click();
+      await expect(page.locator('html')).toHaveClass(/dark/);
+    }
+    await expect(dialog).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath(name.replace(' ', '-') + '.png'), animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(account).toBeFocused();
+  }
+  await page.reload();
+  await expect(account).toBeVisible();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+});
+
+for (const signedIn of [false, true]) {
+  test('route inventory ' + (signedIn ? 'signed in' : 'signed out'), async ({ page }) => {
+    test.setTimeout(180000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    if (signedIn) {
+      await login(page, password);
+      await expect(page).toHaveURL(/\/dashboard$/);
+    }
+    await page.goto('/blog');
+    const articles = page.locator('a[href^="/blog/"]');
+    await expect(articles.first()).toBeVisible();
+    const paths = await articles.evaluateAll(links => [...new Set(links.map(a => a.pathname))]);
+    expect(paths.length).toBeGreaterThanOrEqual(8);
+    for (const path of ['/', '/pricing', '/contact', '/privacy', '/terms', '/cookies', '/refund-policy', ...paths]) {
+      await page.goto(path);
+      await expect(page.locator('h1').first()).toBeVisible();
+      await expect(page.locator('h1').first()).not.toHaveText('404');
+      await expect(page).toHaveURL(path);
+    }
+    await page.goto('/unknown-qa-route');
+    await expect(page.getByRole('heading', { name: '404' })).toBeVisible();
+    for (const path of ['/login', '/signup']) {
+      await page.goto(path);
+      await expect(page).toHaveURL(signedIn ? '/dashboard' : path);
+      await expect(signedIn ? page.getByRole('button', { name: 'Account menu' }) : page.locator('form').first()).toBeVisible();
+    }
+    const pages = {
+      '': /Quick Actions/, analyze: /ATS Score/, builder: /Choose a template/,
+      'job-match': /Job Match Analysis/, 'cover-letter': /Cover Letter Generator/,
+      'my-documents': /My Documents/, help: /Help & Tips/,
+    };
+    for (const [name, heading] of Object.entries(pages)) {
+      const destination = name ? '/dashboard/' + name : '/dashboard';
+      const entries = ['analyze', 'builder', 'job-match'].includes(name) ? [destination, '/' + name] : [destination];
+      for (const path of entries) {
+        await page.goto(path);
+        await expect(page).toHaveURL(signedIn ? destination : '/login');
+        await expect(page.getByRole('heading', { name: signedIn ? heading : /Welcome Back/ }).first()).toBeVisible();
+      }
+    }
+    expect(errors).toEqual([]);
+  });
+}

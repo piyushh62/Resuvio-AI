@@ -29,7 +29,7 @@ interface ResumeAnalysis {
   };
   suggestions: string[];
   strengths: string[];
-  analysisTimestamp?: number | string | Date;
+  analysisTimestamp?: string | null;
 }
 
 type ApiErrorLike = {
@@ -605,10 +605,9 @@ const AnalyzeResume = () => {
                       </div>
 
                       <div className="text-sm text-muted-foreground">
-                        <p>Analysis performed {analysisResult.analysisTimestamp ?
-                          new Date(analysisResult.analysisTimestamp).toLocaleString() :
-                          'recently'}
-                        </p>
+                        {analysisResult.analysisTimestamp && Number.isFinite(Date.parse(analysisResult.analysisTimestamp)) ? (
+                          <p>Analysis performed {new Date(analysisResult.analysisTimestamp).toLocaleString()}</p>
+                        ) : <p>Analysis date unavailable</p>}
                       </div>
                     </div>
                   </div>
