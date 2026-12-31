@@ -1,8 +1,10 @@
+import builder from '../routes/builder.routes';
+jest.mock('../controllers/export.controller', () => ({ exportResume: jest.fn() }));
 import express from 'express';
 import request from 'supertest';
 import resumes from '../routes/resume.routes';
 
-jest.mock('../services/ai.service', () => ({ generateContent: (prompt: string) => mockAI(prompt) }));
+jest.mock('../services/ai.service', () => ({ generateJson: (prompt: string) => mockAI(prompt), generateContent: (prompt: string) => mockAI(prompt) }));
 jest.mock('pdf-parse', () => jest.fn(async () => ({ text: 'A synthetic resume' })));
 jest.mock('firebase-admin', () => ({
     auth: () => ({ verifyIdToken: async (uid: string) => ({ uid }) }),
@@ -155,3 +157,44 @@ it('shares an IP ceiling across starting and copying jobs before authentication'
     await send('/copy').expect(429);
     expect(mockAI).not.toHaveBeenCalled();
 }, 15000);
+
+app.use('/builder', builder);
+const create = (fields = {}, uid = 'candidate') => request(app).post('/builder/draft')
+    .set('Authorization', 'Bearer ' + uid).send({
+        key: '12345678-1234-4321-8321-123456789abc', prompt: 'React developer at Example Studio using JavaScript', ...fields,
+    });
+
+it('saves one grounded draft per key even for racing requests', async () => {
+    mockAI.mockResolvedValue({ headline: 'React developer', name: 'Invented', skills: ['React', 'Kubernetes', 'Java'],
+        experience: [{ company: 'Example Studio', dates: '2020', description: ['500 users'] }] });
+    const [a, b] = await Promise.all([create().expect(200), create().expect(200)]);
+    expect(a.body).toEqual(b.body);
+    expect(records.get('resumeWorkspaces/new')).toMatchObject({ userId: 'candidate', workspaceData: {
+        personal: { name: '' }, skills: [{ items: 'React' }], experience: [{ company: 'Example Studio', dates: '', description: '' }],
+    } });
+    await create({ prompt: 'Another resume' }).expect(409);
+    expect(records.get('credits/candidate_aiAssist')?.used).toBe(1);
+});
+
+it('rejects unauthenticated, unsupported and exhausted requests without billing', async () => {
+    await request(app).post('/builder/draft').expect(401);
+    mockAI.mockResolvedValue({ skills: ['unsupported'] });
+    await create().expect(422);
+    await create({ key: 'bad' }).expect(400);
+    expect(records.has('credits/candidate_aiAssist')).toBe(false);
+    records.set('credits/candidate_aiAssist', { used: 5, resetDate: { toMillis: () => Date.now() + 60000 } });
+    await create().expect(429);
+    expect(mockAI).toHaveBeenCalledTimes(1);
+});
+
+it('limits chat output to evidence and replays results only within an account', async () => {
+    const fields = { facts: ['React', 'TypeScript'] };
+    mockAI.mockResolvedValueOnce({ indices: [5] }).mockResolvedValue({ indices: [1, 0] });
+    await create(fields).expect(422);
+    await create(fields).expect(200, { suggestion: 'TypeScript\nReact' });
+    await create(fields).expect(200);
+    mockAI.mockResolvedValue({ indices: [0] });
+    await create(fields, 'second').expect(200, { suggestion: 'React' });
+    expect(mockAI).toHaveBeenCalledTimes(3);
+    expect(records.get('credits/candidate_aiAssist')?.used).toBe(1);
+});

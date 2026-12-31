@@ -312,6 +312,14 @@ Delete a resume and its analyses.
 
 ### Resume Builder
 
+#### POST /api/builder/draft
+
+Send a Firebase bearer token, a UUID `key` and a `prompt` of 5–10,000 characters. Reuse the key for retries with the same payload. A different payload under the same key returns 409. A successful generation writes one workspace and returns `resumeId`. The Modern template opens with editable fields. Model output is restricted to source spans. Review placement, meaning and omissions before exporting.
+
+For a reviewable summary, include `facts` as an array of up to 100 existing resume lines. The response contains a `suggestion` selected from those lines. Applying or discarding the suggestion is local. Each successful new draft or suggestion uses one AI Assist credit. The server commits the result receipt and usage together. Keep `users/{uid}/builderRequests` and credit records restricted to the backend. Concurrent retries can run inference more than once but commit a single result.
+
+The compact layout command runs locally and cannot guarantee a single page. Export accepts `paper` set to `A4` (default) or `Letter`. DOCX preserves section content and order using Word paragraphs.
+
 #### POST /api/builder/workspace
 Create or update a resume workspace (draft).
 

@@ -30,6 +30,9 @@ const PreviewSection = ({
   resume: ResumeWorkspace;
   accent: string;
 }) => {
+  if (sectionId === "summary" && !resume.summary?.trim()) return null;
+  const rows = resume[sectionId as keyof ResumeWorkspace];
+  if (Array.isArray(rows) && !rows.some(row => Object.values(row).some(Boolean))) return null;
   const title = sectionMeta[sectionId].label.toUpperCase();
   const isMonochrome = resume.templateId === "executive";
   const isAts = resume.templateId === "ats";
@@ -207,6 +210,7 @@ const PreviewSection = ({
   }
 
   const extra = resume.extras[sectionId];
+  if (!extra?.content) return null;
   return (
     <section>
       {heading}
@@ -222,6 +226,7 @@ interface ResumePreviewProps {
 }
 
 const ResumePreview = ({ refEl, resume, accent }: ResumePreviewProps) => {
+  const minHeight = resume.paper === "Letter" ? 1056 : 1123;
   const pageStyle: React.CSSProperties = {
     padding: `${resume.customization.pageMargin}px`,
     fontFamily: `${resume.customization.fontFamily}, Arial, sans-serif`,
@@ -253,8 +258,8 @@ const ResumePreview = ({ refEl, resume, accent }: ResumePreviewProps) => {
     return (
       <div ref={refEl}>
         <div
-          className="print-page mx-auto flex min-h-[1123px] w-full max-w-[794px] flex-col bg-white text-black shadow-xl"
-          style={{ fontFamily: pageStyle.fontFamily, fontSize: pageStyle.fontSize, lineHeight: pageStyle.lineHeight }}
+          className="print-page mx-auto flex w-full [overflow-wrap:anywhere] flex-col bg-white text-black shadow-xl"
+          style={{ minHeight, fontFamily: pageStyle.fontFamily, fontSize: pageStyle.fontSize, lineHeight: pageStyle.lineHeight }}
         >
           {/* Header */}
           <header className="flex-shrink-0 px-8 pt-10 pb-6">
@@ -273,7 +278,7 @@ const ResumePreview = ({ refEl, resume, accent }: ResumePreviewProps) => {
           <div className="grid grid-cols-[220px_1fr] flex-1">
             <aside className="border-r border-gray-300 p-8 pt-6 pr-6">
               {/* Contact Info */}
-              <div className="mb-8">
+              {(resume.personal.email || resume.personal.location || resume.personal.phone || resume.personal.links.some(Boolean)) && <div className="mb-8">
                 <div className="mb-4">
                   <h2
                     className="inline-block border-b-[3px] border-black pb-1 font-bold tracking-[0.16em] text-black"
@@ -282,7 +287,7 @@ const ResumePreview = ({ refEl, resume, accent }: ResumePreviewProps) => {
                     INFO
                   </h2>
                 </div>
-                <div className="space-y-4 text-[11px] sm:text-xs font-medium text-gray-800">
+                <div className="space-y-4 text-xs font-medium text-gray-800">
                   {resume.personal.location && (
                     <div>
                       <strong className="block text-black uppercase mb-0.5 tracking-wider">Address</strong>
@@ -308,13 +313,13 @@ const ResumePreview = ({ refEl, resume, accent }: ResumePreviewProps) => {
                     </div>
                   ))}
                 </div>
-              </div>
+              </div>}
               
               {/* Sidebar Sections */}
               <div>{sidebarSectionNodes}</div>
             </aside>
             
-            <main className="p-8 pt-6 overflow-hidden">
+            <main className="p-8 pt-6 min-w-0">
               {mainSectionNodes}
             </main>
           </div>
@@ -327,11 +332,11 @@ const ResumePreview = ({ refEl, resume, accent }: ResumePreviewProps) => {
     return (
       <div ref={refEl}>
         <div
-          className="print-page mx-auto grid min-h-[1123px] w-full max-w-[794px] grid-cols-[180px_1fr] bg-white text-black shadow-xl sm:grid-cols-[240px_1fr]"
-          style={{ fontFamily: pageStyle.fontFamily }}
+          className="print-page mx-auto grid w-full [overflow-wrap:anywhere] grid-cols-[240px_1fr] bg-white text-black shadow-xl"
+          style={{ minHeight, fontFamily: pageStyle.fontFamily }}
         >
-          <aside className="p-4 text-white sm:p-6" style={{ backgroundColor: accent }}>
-            <div className="mb-6 flex flex-col gap-1 sm:mb-8">
+          <aside className="p-6 text-white" style={{ backgroundColor: accent }}>
+            <div className="mb-8 flex flex-col gap-1">
               <h1
                 className="font-bold uppercase tracking-wider leading-tight"
                 style={{ fontSize: `${resume.customization.nameSize}px` }}
@@ -339,13 +344,13 @@ const ResumePreview = ({ refEl, resume, accent }: ResumePreviewProps) => {
                 {resume.personal.name}
               </h1>
               {resume.personal.headline && (
-                <p className="text-xs font-medium text-white/85 sm:text-sm leading-snug">
+                <p className="text-sm font-medium text-white/85 leading-snug">
                   {resume.personal.headline}
                 </p>
               )}
             </div>
 
-            <div className="space-y-3.5 text-xs text-white/90 sm:space-y-4">
+            <div className="space-y-4 text-xs text-white/90">
               {resume.personal.email && (
                 <div className="flex items-start gap-2.5">
                   <Mail className="mt-[2px] h-3.5 w-3.5 flex-shrink-0 opacity-70" />
@@ -375,14 +380,14 @@ const ResumePreview = ({ refEl, resume, accent }: ResumePreviewProps) => {
             </div>
             {sidebarSectionNodes.length > 0 && (
               <div 
-                className="mt-6 sm:mt-8"
+                className="mt-8"
                 style={{ fontSize: pageStyle.fontSize, lineHeight: pageStyle.lineHeight }}
               >
                 {sidebarSectionNodes}
               </div>
             )}
           </aside>
-          <main className="overflow-hidden" style={pageStyle}>
+          <main className="min-w-0" style={pageStyle}>
             {mainSectionNodes}
           </main>
         </div>
@@ -394,8 +399,9 @@ const ResumePreview = ({ refEl, resume, accent }: ResumePreviewProps) => {
     return (
       <div ref={refEl}>
         <div
-          className="print-page mx-auto min-h-[1123px] w-full max-w-[794px] bg-white text-black shadow-xl"
-          style={pageStyle}
+          className="print-page mx-auto w-full [overflow-wrap:anywhere] bg-white text-black shadow-xl"
+          data-paper={resume.paper || "A4"}
+          style={{ ...pageStyle, minHeight }}
         >
           <div className="pb-2">
             <h1
@@ -428,11 +434,12 @@ const ResumePreview = ({ refEl, resume, accent }: ResumePreviewProps) => {
   return (
     <div ref={refEl}>
       <div
-        className="print-page mx-auto min-h-[1123px] w-full max-w-[794px] bg-white text-black shadow-xl"
-        style={pageStyle}
+        className="print-page mx-auto w-full [overflow-wrap:anywhere] bg-white text-black shadow-xl"
+          data-paper={resume.paper || "A4"}
+        style={{ ...pageStyle, minHeight }}
       >
         <div
-          className={cn("border-b pb-3 sm:pb-5", resume.templateId === "modern" && "text-center")}
+          className={cn("border-b pb-5", resume.templateId === "modern" && "text-center")}
           style={{ borderColor: accent }}
         >
           <h1
@@ -441,16 +448,16 @@ const ResumePreview = ({ refEl, resume, accent }: ResumePreviewProps) => {
           >
             {resume.personal.name}
           </h1>
-          <p className="mt-1 text-xs font-medium text-gray-700 sm:mt-2 sm:text-sm">
+          <p className="mt-2 text-sm font-medium text-gray-700">
             {resume.personal.headline}
           </p>
-          <p className="mt-2 text-xs text-gray-600 sm:mt-3">
+          <p className="mt-3 text-xs text-gray-600">
             {[resume.personal.location, resume.personal.email, resume.personal.phone, ...resume.personal.links]
               .filter(Boolean)
               .join(" | ")}
           </p>
         </div>
-        <div className="pt-5 sm:pt-7">{sectionNodes}</div>
+        <div className="pt-7">{sectionNodes}</div>
       </div>
     </div>
   );

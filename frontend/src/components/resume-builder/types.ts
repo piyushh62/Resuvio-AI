@@ -115,6 +115,7 @@ export interface ResumeCustomization {
 }
 
 export interface ResumeWorkspace {
+  paper?: "A4" | "Letter";
   reviewSuggestions?: string[];
   title: string;
   templateId: TemplateId;

@@ -1,3 +1,4 @@
+import { BuilderStart, EditChat, PaperPreview } from "@/components/resume-builder/BuilderAssistant";
 import { SuggestionReview, type Suggestion } from "@/components/resume-builder/SuggestionReview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
@@ -148,7 +149,7 @@ const ResumeBuilder = () => {
   const previewRef = useRef<HTMLDivElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
-  const { pushState, undo, redo, canUndo, canRedo } = useResumeHistory(resume);
+  const { pushState, resetHistory, undo, redo, canUndo, canRedo } = useResumeHistory();
   const [dismissedTips, setDismissedTips] = useState<Set<string>>(new Set());
 
   const strength = useMemo(() => calculateStrength(resume), [resume]);
@@ -157,12 +158,21 @@ const ResumeBuilder = () => {
 
   const resumeRef = useRef(resume);
   resumeRef.current = resume;
+  const [drawer, setDrawer] = useState(false);
+  const pendingExport = useRef<{ id: string; format: "pdf" | "docx" }>();
+  const [viewport, setViewport] = useState<React.CSSProperties>({});
   useEffect(() => {
-    const timer = setTimeout(() => {
-      pushState(resumeRef.current);
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [resume, pushState]);
+    const view = window.visualViewport;
+    if (!view) return;
+    const resize = () => setViewport({ height: view.height, top: view.offsetTop });
+    resize();
+    view.addEventListener("resize", resize);
+    view.addEventListener("scroll", resize);
+    return () => {
+      view.removeEventListener("resize", resize);
+      view.removeEventListener("scroll", resize);
+    };
+  }, []);
 
   useEffect(() => {
     const currentId = searchParams.get("id");
@@ -173,6 +183,7 @@ const ResumeBuilder = () => {
       try {
         const response = await apiClient.get(`/api/builder/workspace/${currentId}`);
         if (cancelled) return;
+        resetHistory();
         setResume(
           normalizeWorkspace(
             response.data.workspaceData as Partial<ResumeWorkspace>,
@@ -202,6 +213,7 @@ const ResumeBuilder = () => {
 
   const updateResume = (updater: (current: ResumeWorkspace) => ResumeWorkspace) => {
     setSavedState("unsaved");
+    pushState(resumeRef.current);
     setResume((current) => updater(structuredClone(current)));
   };
 
@@ -213,10 +225,10 @@ const ResumeBuilder = () => {
         e.preventDefault();
         if (e.shiftKey) {
           const restored = redo(resumeRef.current);
-          if (restored) setResume(restored);
+          if (restored) { setResume(restored); setSavedState("unsaved"); }
         } else {
           const restored = undo(resumeRef.current);
-          if (restored) setResume(restored);
+          if (restored) { setResume(restored); setSavedState("unsaved"); }
         }
       }
     };
@@ -226,12 +238,12 @@ const ResumeBuilder = () => {
 
   const handleUndo = () => {
     const restored = undo(resumeRef.current);
-    if (restored) setResume(restored);
+    if (restored) { setResume(restored); setSavedState("unsaved"); }
   };
 
   const handleRedo = () => {
     const restored = redo(resumeRef.current);
-    if (restored) setResume(restored);
+    if (restored) { setResume(restored); setSavedState("unsaved"); }
   };
 
   const handleTemplateSelect = (templateId: TemplateId) => {
@@ -249,6 +261,7 @@ const ResumeBuilder = () => {
 
   const startFromScratch = () => {
     const blank = createInitialWorkspace(resume.templateId);
+    resetHistory();
     setResume(blank);
     setResumeId(null);
     setSearchParams({});
@@ -320,6 +333,7 @@ const ResumeBuilder = () => {
       );
 
       window.setTimeout(() => {
+        resetHistory();
         setResume(parsedWorkspace);
         setResumeId(null);
         setSearchParams({});
@@ -372,23 +386,7 @@ const ResumeBuilder = () => {
     }
 
     let html = '';
-    let hasShadow = false;
-    let hasMinHeight = false;
-    const printPage = contentElement?.querySelector('.print-page');
-
     if (format === 'pdf') {
-      // Temporarily remove shadow and fixed min-height for clean PDF render
-      if (printPage) {
-        if (printPage.classList.contains('shadow-xl')) {
-          hasShadow = true;
-          printPage.classList.remove('shadow-xl');
-        }
-        if (printPage.classList.contains('min-h-[1123px]')) {
-          hasMinHeight = true;
-          printPage.classList.remove('min-h-[1123px]');
-        }
-      }
-
       // The server cannot fetch our stylesheet files, so send the CSS rules themselves.
       // Cross-origin sheets (Google Fonts) cannot be read and stay as links.
       const styles = Array.from(document.styleSheets)
@@ -409,7 +407,9 @@ const ResumeBuilder = () => {
             ${styles}
             <style>
               body { margin: 0; padding: 0; background: white; -webkit-print-color-adjust: exact; }
-              .print-page { box-shadow: none !important; margin: 0 !important; }
+              .print-page { min-height: 0 !important; box-shadow: none !important; margin: 0 !important; }
+              .print-page h2 { break-after: avoid; }
+              .print-page p { orphans: 2; widows: 2; }
             </style>
           </head>
           <body>
@@ -426,6 +426,7 @@ const ResumeBuilder = () => {
     try {
       const response = await apiClient.post("/api/builder/export", {
         format,
+        paper: resume.paper || "A4",
         html,
         workspaceData: resume,
         title: resume.title
@@ -455,14 +456,16 @@ const ResumeBuilder = () => {
       toast.error(isAxiosError(e) && e.response?.status === 429
         ? "PDF download limit reached. Check your monthly usage or try again later."
         : `Failed to generate ${format.toUpperCase()}.`);
-    } finally {
-      // Restore styles
-      if (format === 'pdf' && printPage) {
-        if (hasShadow) printPage.classList.add('shadow-xl');
-        if (hasMinHeight) printPage.classList.add('min-h-[1123px]');
-      }
     }
   };
+
+  useEffect(() => {
+    const pending = pendingExport.current;
+    if (pending && pending.id === resumeId && savedState === "saved") {
+      pendingExport.current = undefined;
+      void printPreview(pending.format);
+    }
+  });
 
   const aiAssist = async (
     fieldType: string,
@@ -909,7 +912,7 @@ const ResumeBuilder = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background text-foreground">
+    <div style={viewport} className="fixed inset-0 z-50 flex flex-col bg-background text-foreground">
 
       {Array.isArray(resume.reviewSuggestions) && (
         <details className="max-h-[30vh] flex-shrink-0 overflow-auto border-b bg-muted px-4 py-2 text-sm" open>
@@ -945,12 +948,22 @@ const ResumeBuilder = () => {
         </div>
 
         <div className="flex items-center gap-1 sm:gap-2">
+          <EditChat resume={resume} review={setReview} apply={(source, next) => {
+            if (source !== resumeRef.current) return toast.error("Resume changed. Request a new edit.");
+            updateResume(() => next);
+            setActiveSection("summary");
+            setMobileView("editor");
+          }} />
+          <select aria-label="Paper size" className="rounded border bg-background p-1 text-xs" value={resume.paper || "A4"}
+            onChange={e => updateResume(d => ({ ...d, paper: e.target.value === "Letter" ? "Letter" : "A4" }))}>
+            <option>A4</option><option>Letter</option>
+          </select>
           <Button
             variant="ghost"
             size="icon"
             onClick={handleUndo}
             disabled={!canUndo}
-            className="hidden h-8 w-8 sm:flex"
+            className="hidden h-8 w-8 lg:flex"
             title="Undo (Ctrl+Z)"
           >
             <Undo2 className="h-4 w-4" />
@@ -960,14 +973,14 @@ const ResumeBuilder = () => {
             size="icon"
             onClick={handleRedo}
             disabled={!canRedo}
-            className="hidden h-8 w-8 sm:flex"
+            className="hidden h-8 w-8 lg:flex"
             title="Redo (Ctrl+Shift+Z)"
           >
             <Redo2 className="h-4 w-4" />
           </Button>
           <span
             className={cn(
-              "hidden text-xs font-semibold tracking-wide uppercase sm:block px-2 py-1 rounded-md",
+              "hidden text-xs font-semibold tracking-wide uppercase xl:block px-2 py-1 rounded-md",
               savedState === "saved" ? "text-emerald-600 bg-emerald-500/10" : "text-amber-600 bg-amber-500/10"
             )}
           >
@@ -977,7 +990,7 @@ const ResumeBuilder = () => {
             variant="outline"
             size="sm"
             onClick={openSwitchTemplate}
-            className="hidden h-8 px-2 text-xs md:flex lg:px-3 lg:text-sm border-border/50 hover:bg-violet-500/10 hover:text-violet-600 transition-colors"
+            className="hidden h-8 px-2 text-xs lg:flex lg:px-3 lg:text-sm border-border/50 hover:bg-violet-500/10 hover:text-violet-600 transition-colors"
           >
             <LayoutTemplate className="h-3 w-3 lg:mr-1.5 lg:h-4 lg:w-4" />
             <span className="hidden lg:inline">Switch Template</span>
@@ -986,7 +999,7 @@ const ResumeBuilder = () => {
             variant="outline"
             size="sm"
             onClick={() => printPreview('pdf')}
-            className="hidden h-8 px-2 text-xs md:flex lg:px-3 lg:text-sm border-border/50 hover:bg-blue-500/10 hover:text-blue-600 transition-colors"
+            className="hidden h-8 px-2 text-xs lg:flex lg:px-3 lg:text-sm border-border/50 hover:bg-blue-500/10 hover:text-blue-600 transition-colors"
           >
             <Download className="h-3 w-3 lg:mr-1.5 lg:h-4 lg:w-4" />
             <span className="hidden lg:inline">Save as PDF</span>
@@ -995,7 +1008,7 @@ const ResumeBuilder = () => {
             variant="outline"
             size="sm"
             onClick={() => printPreview('docx')}
-            className="hidden h-8 px-2 text-xs md:flex lg:px-3 lg:text-sm border-border/50 hover:bg-blue-500/10 hover:text-blue-600 transition-colors"
+            className="hidden h-8 px-2 text-xs lg:flex lg:px-3 lg:text-sm border-border/50 hover:bg-blue-500/10 hover:text-blue-600 transition-colors"
           >
             <Download className="h-3 w-3 lg:mr-1.5 lg:h-4 lg:w-4" />
             <span className="hidden lg:inline">Save as DOCX</span>
@@ -1004,7 +1017,7 @@ const ResumeBuilder = () => {
             onClick={saveWorkspace}
             disabled={isSaving}
             size="sm"
-            className="h-8 bg-gradient-to-r from-violet-600 to-blue-600 px-3 text-xs text-white hover:shadow-md sm:px-4 lg:text-sm transition-all"
+            className="hidden lg:flex h-8 bg-gradient-to-r from-violet-600 to-blue-600 px-3 text-xs text-white hover:shadow-md sm:px-4 lg:text-sm transition-all"
           >
             {isSaving ? (
               <CircleDashed className="h-3 w-3 animate-spin sm:mr-1" />
@@ -1027,9 +1040,9 @@ const ResumeBuilder = () => {
                 ? "border-b-2 border-violet-500 text-violet-600 bg-violet-500/5"
                 : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"
             )}
-            onClick={() => setMobileView(view)}
+            onClick={() => { setDrawer(false); setMobileView(view); }}
           >
-            {view}
+            {view === "editor" ? "Edit" : view === "preview" ? "Preview" : "Tools"}
           </button>
         ))}
       </div>
@@ -1047,7 +1060,7 @@ const ResumeBuilder = () => {
               : leftSidebarOpen
                 ? "lg:w-[260px] xl:w-[288px]"
                 : "lg:w-0 lg:border-r-0",
-            mobileView === "editor" && "flex flex-col w-full absolute inset-0 z-10 lg:relative lg:inset-auto lg:z-auto bg-background"
+            drawer && "flex flex-col w-full absolute inset-0 z-10 lg:relative lg:inset-auto lg:z-auto bg-background"
           )}
         >
           {/* Sidebar header */}
@@ -1090,7 +1103,7 @@ const ResumeBuilder = () => {
                     )}
                     <button
                       className="flex flex-1 items-center gap-3 py-2.5 text-left"
-                      onClick={() => setActiveSection(sectionId)}
+                      onClick={() => { setDrawer(false); setActiveSection(sectionId); }}
                     >
                       {reorderMode ? (
                         <GripVertical className="h-4 w-4 flex-shrink-0 opacity-50" />
@@ -1164,25 +1177,12 @@ const ResumeBuilder = () => {
               : leftSidebarOpen
                 ? "lg:w-[360px] xl:w-[420px]"
                 : "lg:w-[480px] xl:w-[520px]",
-            mobileView === "editor" && "block w-full"
+            mobileView === "editor" && "flex h-full w-full flex-col lg:block"
           )}
         >
-          {/* Mobile section picker bar */}
-          <div className="flex overflow-x-auto border-b border-border/40 bg-secondary/30 backdrop-blur-md lg:hidden">
-            {resume.sections.map((sectionId) => (
-              <button
-                key={sectionId}
-                onClick={() => setActiveSection(sectionId)}
-                className={cn(
-                  "flex-shrink-0 px-4 py-2.5 text-xs font-semibold transition-colors",
-                  activeSection === sectionId
-                    ? "border-b-2 border-violet-500 bg-background text-violet-600"
-                    : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"
-                )}
-              >
-                {sectionMeta[sectionId].label}
-              </button>
-            ))}
+          <div className="flex justify-between border-b lg:hidden">
+            <Button variant="ghost" size="sm" onClick={() => setDrawer(true)}>Sections · {sectionMeta[activeSection].label}</Button>
+            <Button variant="ghost" size="sm" onClick={openSwitchTemplate}>Template</Button>
           </div>
 
           <ScrollArea className="h-full">
@@ -1226,13 +1226,13 @@ const ResumeBuilder = () => {
             activeTool
               ? "p-3 lg:p-4 lg:pr-[394px] xl:pr-[434px]"
               : "p-3 sm:p-4 lg:p-6 xl:p-8",
-            mobileView === "preview" && "block"
+            mobileView === "preview" && "block h-full"
           )}
         >
           <div className="mx-auto">
-            <div className="overflow-x-auto">
+            <PaperPreview width={resume.paper === "Letter" ? 816 : 794}>
               <ResumePreview refEl={previewRef} resume={resume} accent={previewAccent} />
-            </div>
+            </PaperPreview>
           </div>
         </section>
 
@@ -1324,65 +1324,12 @@ const ResumeBuilder = () => {
         )}
       </main>
 
-      {/* ── Mobile bottom bar ── */}
-      <div className="flex flex-shrink-0 items-center justify-around border-t border-border/40 bg-secondary/50 backdrop-blur-md py-2 lg:hidden">
-        <Button variant="ghost" size="sm" className="h-9 px-4 text-xs font-medium hover:bg-violet-500/10 hover:text-violet-600 rounded-xl transition-colors" onClick={openSwitchTemplate}>
-          <LayoutTemplate className="mr-2 h-4 w-4" /> Template
-        </Button>
-        <Button variant="ghost" size="sm" className="h-9 px-4 text-xs font-medium hover:bg-blue-500/10 hover:text-blue-600 rounded-xl transition-colors" onClick={() => printPreview("pdf")}>
-          <Download className="mr-2 h-4 w-4" /> Save PDF
-        </Button>
-        <span className={cn("text-xs font-semibold px-2 py-1 rounded-md", savedState === "saved" ? "text-emerald-600 bg-emerald-500/10" : "text-amber-600 bg-amber-500/10")}>
-          {savedState === "saved" ? "● Saved" : "● Unsaved"}
-        </span>
-      </div>
-
-      {/* ── Mobile floating action bar ── */}
-      <div className="fixed inset-x-3 bottom-20 z-30 mx-auto flex max-w-md items-center justify-between gap-2 rounded-full border border-slate-200 bg-white/95 px-3 py-2 shadow-lg backdrop-blur sm:hidden">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9"
-          onClick={handleUndo}
-          disabled={!canUndo}
-          title="Undo"
-          aria-label="Undo"
-        >
-          <Undo2 className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-9 w-9"
-          onClick={handleRedo}
-          disabled={!canRedo}
-          title="Redo"
-          aria-label="Redo"
-        >
-          <Redo2 className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-9 px-3"
-          onClick={() => setMobileView("preview")}
-          aria-pressed={mobileView === "preview"}
-        >
-          <FileText className="mr-1 h-4 w-4" /> Preview
-        </Button>
-        <Button
-          size="sm"
-          className="h-9 bg-emerald-400 px-4 text-gray-950 hover:bg-emerald-500"
-          onClick={saveWorkspace}
-          disabled={isSaving}
-        >
-          {isSaving ? (
-            <CircleDashed className="h-4 w-4 animate-spin" />
-          ) : (
-            <Save className="h-4 w-4" />
-          )}
-          <span className="ml-1 text-xs font-semibold">Save</span>
-        </Button>
+      <div className="flex shrink-0 items-center justify-evenly border-t bg-background py-2 lg:hidden">
+        <Button variant="ghost" size="icon" aria-label="Undo" onClick={handleUndo} disabled={!canUndo}><Undo2 /></Button>
+        <Button variant="ghost" size="icon" aria-label="Redo" onClick={handleRedo} disabled={!canRedo}><Redo2 /></Button>
+        <Button size="sm" disabled={isSaving} onClick={saveWorkspace}>{savedState === "saved" ? "Saved" : "Save"}</Button>
+        <Button variant="outline" size="sm" onClick={() => printPreview("pdf")}>PDF</Button>
+        <Button variant="outline" size="sm" onClick={() => printPreview("docx")}>DOCX</Button>
       </div>
 
       {/* Hidden file input */}
@@ -1397,6 +1344,14 @@ const ResumeBuilder = () => {
       {/* ── Template Dialog ── */}
       {review && <SuggestionReview suggestion={review} dismiss={() => setReview(null)} />}
       <TemplateDialog
+        start={!isSwitchingTemplate && !resumeId && <BuilderStart
+          blank={() => handleTemplateSelect("modern")}
+          upload={() => { setTemplateDialogOpen(false); setUploadDialogOpen(true); }}
+          open={(id, format) => {
+            pendingExport.current = format ? { id, format } : undefined;
+            setSearchParams({ id }, { replace: true });
+          }}
+        />}
         open={templateDialogOpen}
         onOpenChange={(open) => {
           setTemplateDialogOpen(open);

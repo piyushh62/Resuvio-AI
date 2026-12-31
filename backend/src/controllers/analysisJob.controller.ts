@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Request, Response } from 'express';
 import admin from 'firebase-admin';
 import { db } from '../config/firebase.config';
-import { CREDIT_LIMITS, effectivePlan, UNLIMITED } from '../models/credit.model';
+import { Problem, budget } from '../services/resultBudget';
 import { parseAnalysis } from '../models/resume-validation';
 import { generateContent } from '../services/ai.service';
 
@@ -20,9 +20,7 @@ type Job = {
     copyId?: string;
 };
 type Tx = admin.firestore.Transaction;
-class Problem extends Error {
-    constructor(readonly status: number, message: string) { super(message); }
-}
+
 
 export function jobRef(uid: string, key: string) {
     if (!/^[a-zA-Z0-9-]{16,80}$/.test(key)) throw new Problem(400, 'Invalid analysis key.');
@@ -54,24 +52,7 @@ async function readSource(tx: Tx, uid: string, source: Source) {
     return { ref, data, text, digest: createHash('sha256').update(text).digest('hex') };
 }
 
-// Check both before inference and at commit. Include holds from the older analysis routes.
-async function budget(tx: Tx, uid: string) {
-    const feature = 'resumeAnalysis';
-    const ref = db.collection('credits').doc(uid + '_' + feature);
-    const plan = effectivePlan((await tx.get(db.collection('users').doc(uid))).data());
-    const limit = CREDIT_LIMITS[plan][feature];
-    const credit = (await tx.get(ref)).data();
-    const now = new Date();
-    const reset = !credit?.resetDate || credit.resetDate.toMillis() <= now.getTime();
-    const resetDate = reset ? admin.firestore.Timestamp.fromDate(
-        new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
-    ) : credit.resetDate;
-    const used = reset ? 0 : credit.used ?? 0;
-    const pending = reset ? {} : credit.pending ?? {};
-    const held = Object.values(pending).filter(expiry => Number(expiry) > now.getTime()).length;
-    if (limit !== UNLIMITED && used + held >= limit) throw new Problem(429, 'No analysis credits available.');
-    return { ref, record: { userId: uid, feature, used: used + 1, pending, resetDate, limit, plan } };
-}
+
 
 export async function analysisJob(req: AuthRequest, res: Response) {
     const uid = req.user?.uid;

@@ -429,3 +429,120 @@ test('drop a DOCX and reload a pending job without starting it again', async ({ 
   expect(starts).toBe(1);
   expect(uploads).toBe(1);
 });
+
+const example = {
+  title: 'Studio CV', personal: { headline: 'React frontend developer' },
+  experience: [{ company: 'Example Studio', jobTitle: '', location: '', employmentType: '', dates: '2022 to 2026',
+    description: 'built a dashboard for 500 users\nreduced load time by 30%\nwrote 80 Jest tests' }],
+  skills: [{ category: '', items: 'React, TypeScript, REST APIs' }],
+};
+const description = 'Build a one-page resume for a React frontend developer. I worked at Example Studio from 2022 to 2026, built a dashboard for 500 users, reduced load time by 30%, and wrote 80 Jest tests. I use React, TypeScript and REST APIs.';
+
+test('prompt draft opens after reload, reviews and undoes edits on a phone', async ({ page }, testInfo) => {
+  let drafts = 0;
+  await page.route('**/api/builder/draft', route => {
+    const body = route.request().postDataJSON();
+    expect(body.key).toHaveLength(36);
+    if (body.facts) return route.fulfill({ json: { suggestion: 'React frontend developer' } });
+    drafts++;
+    expect(body.prompt).toBe(description);
+    return route.fulfill({ json: { resumeId: 'studio' } });
+  });
+  await page.route('**/api/builder/workspace/studio', route => route.fulfill({ json: { workspaceData: example } }));
+  await login(page, password);
+  await page.getByRole('link', { name: /Build New Resume/ }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel('Describe your resume').fill(description);
+  await page.screenshot({ path: testInfo.outputPath('Builder-start.png') });
+  await page.getByText('Create draft').click();
+  await expect(page.getByLabel('Document title')).toHaveValue('Studio CV');
+  await page.reload();
+  await expect(page.getByLabel('Document title')).toHaveValue('Studio CV');
+  expect(drafts).toBe(1);
+  const button = name => page.getByRole('button', { name, exact: true });
+  await button('AI edit').click();
+  await page.getByLabel('Edit instruction').fill('emphasize React');
+  await page.getByText(/Review summary/).click();
+  await button('Apply changes').click();
+  await expect(page.locator('#resume-summary')).toHaveValue('React frontend developer');
+  await button('Undo').click();
+  await expect(page.locator('#resume-summary')).toHaveValue('');
+  await button('Redo').click();
+  await expect(page.locator('#resume-summary')).toHaveValue('React frontend developer');
+  await button('AI edit').click();
+  await page.getByLabel('Edit instruction').fill('make it one page');
+  await page.getByText(/Review layout/).click();
+  await button('Apply layout').click();
+  for (const width of [320, 360, 390, 430, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const tab of ['Edit', 'Preview']) {
+      await button(tab).click();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await expect(button('DOCX')).toBeInViewport();
+      if (tab === 'Preview') {
+        await expect.poll(() => page.locator('.print-page').evaluate(p => p.getBoundingClientRect().right)).toBeLessThanOrEqual(width);
+        if (width === 390) await page.screenshot({ path: testInfo.outputPath('Builder-preview.png') });
+      }
+    }
+  }
+});
+
+test('search and duplicate an existing resume without editing its source', async ({ page }) => {
+  await page.route('**/api/builder/workspaces', route => route.fulfill({ json: { workspaces: [
+    { id: 'a', title: 'Studio CV', updatedAt: { _seconds: now } }, { id: 'b', title: 'Other CV' },
+  ] } }));
+  await page.route('**/api/builder/workspace/a/duplicate', route => route.fulfill({ json: { resumeId: 'copy' } }));
+  await page.route('**/api/builder/workspace/copy', route => route.fulfill({ json: { workspaceData: { ...example, title: 'Copy' } } }));
+  await login(page, password);
+  await page.getByRole('link', { name: /Build New Resume/ }).click();
+  await page.getByRole('button', { name: 'My resumes' }).click();
+  await page.getByLabel('Search resumes').fill('studio');
+  await expect(page.getByText('Other CV')).toHaveCount(0);
+  await page.getByText('Duplicate', { exact: true }).click();
+  await expect(page.getByLabel('Document title')).toHaveValue('Copy');
+  await expect(page).toHaveURL(/id=copy/);
+});
+
+for (const templateId of ['modern', 'sidebar', 'executive', 'ats']) {
+  test('real PDF and DOCX exports for ' + templateId, async ({ page }) => {
+    await page.route('**/api/builder/workspace/sample', route => route.fulfill({ json: { workspaceData: { ...example, templateId } } }));
+    await login(page, password);
+    await expect(page).toHaveURL(/\/dashboard$/);
+    await page.goto('/dashboard/builder?id=sample');
+    await expect(page.getByLabel('Document title')).toHaveValue('Studio CV');
+    for (const paper of ['A4', 'Letter']) {
+      await page.getByLabel('Paper size').selectOption(paper);
+      const event = page.waitForEvent('download', { timeout: 20000 });
+      await page.getByRole('button', { name: 'Save as PDF' }).click();
+      const path = await (await event).path();
+      const info = execFileSync('pdfinfo', [path], { encoding: 'utf8' });
+      expect(info).toMatch(paper === 'A4' ? /\(A4\)/ : /612 x 792/);
+      expect(info).toMatch(/Pages:\s+1\b/);
+      const text = execFileSync('pdftotext', [path, '-'], { encoding: 'utf8' }).replace(/\s/g, '');
+      for (const token of ['ExampleStudio', '500users', '30%', '80Jesttests', 'TypeScript']) expect(text).toContain(token);
+      expect(text).not.toMatch(/Kubernetes|undefined|Untitled/);
+    }
+    const event = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Save as DOCX' }).click();
+    const xml = execFileSync('unzip', ['-p', await (await event).path(), 'word/document.xml'], { encoding: 'utf8' });
+    expect(xml).toContain('Example Studio');
+    expect(xml).toContain('80 Jest tests');
+    expect(xml).not.toMatch(/>Name<|undefined|Kubernetes/);
+  });
+}
+
+test('long resume retains every line across PDF page breaks', async ({ page }) => {
+  const lines = Array.from({ length: 120 }, (_, i) => 'Studio deliverable ' + (1000 + i));
+  await page.route('**/api/builder/workspace/long', route => route.fulfill({ json: {
+    workspaceData: { ...example, templateId: 'sidebar', experience: [{ ...example.experience[0], description: lines.join('\n') }] },
+  } }));
+  await login(page, password);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/dashboard/builder?id=long');
+  await expect(page.getByLabel('Document title')).toHaveValue('Studio CV');
+  const event = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save as PDF' }).click();
+  const path = await (await event).path();
+  const text = execFileSync('pdftotext', [path, '-'], { encoding: 'utf8' }).replace(/\s/g, '');
+  for (const line of lines) expect(text).toContain(line.replace(/\s/g, ''));
+});
